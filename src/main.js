@@ -49,6 +49,7 @@ const makeBox = (name, size, pos, material, parent=null) => {
 const ground = MeshBuilder.CreateGround('city-ground',{width:560,height:560,subdivisions:2},scene);
 ground.position.y=-0.08; ground.material=mats.asphalt; ground.receiveShadows=true;
 const obstacles=[];
+const vehicles=[];
 
 function addBuilding(x,z,w,d,h,material,kind='block') {
   const root=new TransformNode('building-root',scene);
@@ -123,13 +124,17 @@ function createCity(){
   }
   // Traffic props create scale and a lived-in street scene.
   for(let i=-5;i<=5;i++){
-    const x=i*39;
-    const car=makeBox('parked-cab',[2.4,1.25,5.2],[x,0.72,10],i%2?mats.yellow:mats.dark);
-    const roof=makeBox('car-roof',[2.1,0.7,2.7],[x,1.65,10],mats.dark);
-    for(const z of [7.9,12.1]) for(const side of [-1,1]){
-      const wheel=MeshBuilder.CreateCylinder('wheel',{diameter:0.72,height:0.24,tessellation:12},scene);
-      wheel.rotation.z=Math.PI/2; wheel.position.set(x+side*1.25,0.45,z); wheel.material=mats.dark;
+    const x=i*39,root=new TransformNode('yellow-city-taxi',scene);root.position.set(x,0,10);
+    makeBox('taxi-body',[2.4,1.25,5.2],[0,.72,0],i%2?mats.yellow:mats.dark,root);
+    makeBox('taxi-roof',[2.1,.7,2.7],[0,1.65,0],mats.dark,root);
+    makeBox('taxi-windshield',[2,.62,.08],[0,1.75,-1.38],mats.glass,root);
+    makeBox('taxi-rear-window',[2,.62,.08],[0,1.75,1.38],mats.glass,root);
+    makeBox('taxi-sign',[.7,.25,.42],[0,2.12,0],mats.yellow,root);
+    for(const z of [-1.85,1.85])for(const side of [-1,1]){
+      const wheel=MeshBuilder.CreateCylinder('taxi-wheel',{diameter:.72,height:.24,tessellation:12},scene);
+      wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.25,.45,z);wheel.material=mats.dark;wheel.parent=root;
     }
+    vehicles.push({root,speed:0});
   }
 }
 createCity();
@@ -257,7 +262,7 @@ for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
   const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
 }
 
-const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,interior:null,returnPosition:null};
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0};
 const keys=new Set();
 const buildingPieces=[];
 let ghost=null;
@@ -268,7 +273,7 @@ function drawMinimap(){
   const map=document.getElementById('minimap');if(!map)return;
   const ctx=map.getContext('2d'),w=map.width,h=map.height,cx=w/2,cy=h/2;
   ctx.clearRect(0,0,w,h);ctx.fillStyle='#172838';ctx.fillRect(0,0,w,h);
-  const p=player.root.position,scale=document.getElementById('minimap-wrap').classList.contains('expanded')?.42:.27;
+  const p=player.root.position,scale=document.getElementById('minimap-wrap').classList.contains('expanded') ? 0.42 : 0.27;
   ctx.save();ctx.translate(cx-p.x*scale,cy-p.z*scale);
   ctx.fillStyle='#59636b';
   for(let v=-275;v<=275;v+=55){ctx.fillRect(v*scale-8*scale,-300*scale,16*scale,600*scale);ctx.fillRect(-300*scale,v*scale-8*scale,600*scale,16*scale);}
@@ -401,12 +406,18 @@ function placeBuild(){
   notify(ramp?'RAMP PLACED':'WALL PLACED');
 }
 function interact(){
+  if(state.vehicle){
+    player.root.position.copyFrom(state.vehicle.root.position.add(new Vector3(2,0,0)));
+    state.vehicle=null;state.vehicleSpeed=0;notify('EXITED VEHICLE');return;
+  }
   if(state.interior){
     player.root.position.copyFrom(state.returnPosition||Vector3.Zero());
     state.interior=null;state.returnPosition=null;
     notify('BACK ON THE STREETS OF MANHATTAN');return;
   }
   const p=player.root.position;
+  const nearestVehicle=vehicles.map(v=>({v,d:Vector3.Distance(p,v.root.position)})).sort((a,b)=>a.d-b.d)[0];
+  if(nearestVehicle&&nearestVehicle.d<5){state.vehicle=nearestVehicle.v;state.vehicleSpeed=0;player.root.position.copyFrom(state.vehicle.root.position);notify('ENTERED CITY TAXI · W / S DRIVE · A / D STEER · E EXIT');return;}
   const landmark=[["MONK'S CAFE",-27.5,-27.5],["JERRY'S APARTMENT",27.5,27.5],["BODEGA",-82.5,82.5],["PETERMAN'S",82.5,-82.5]].sort((a,b)=>Math.hypot(p.x-a[1],p.z-a[2])-Math.hypot(p.x-b[1],p.z-b[2]))[0];
   if(Math.hypot(p.x-landmark[1],p.z-landmark[2])<17){
     if(landmark[0]==="MONK'S CAFE"||landmark[0]==="JERRY'S APARTMENT"){
@@ -432,6 +443,22 @@ function blockedAt(pos){
 }
 function updatePlayer(dt){
   if(!state.active||state.paused)return;
+  if(state.vehicle){
+    const v=state.vehicle;
+    const throttle=keys.has('KeyW')?1:keys.has('KeyS')?-.55:0;
+    state.vehicleSpeed+=throttle*16*dt;
+    state.vehicleSpeed*=Math.pow(.985,dt*60);
+    state.vehicleSpeed=Math.max(-7,Math.min(23,state.vehicleSpeed));
+    const steer=(keys.has('KeyA')?1:0)-(keys.has('KeyD')?1:0);
+    v.root.rotation.y+=steer*dt*(.65+Math.abs(state.vehicleSpeed)*.035)*Math.sign(state.vehicleSpeed||1);
+    v.root.position.addInPlace(new Vector3(Math.sin(v.root.rotation.y),0,Math.cos(v.root.rotation.y)).scale(state.vehicleSpeed*dt));
+    player.root.position.copyFrom(v.root.position);player.root.rotation.y=v.root.rotation.y;
+    const target=player.root.position.add(new Vector3(0,1.8,0));
+    const d=target.add(new Vector3(-Math.sin(state.yaw)*8,3,-Math.cos(state.yaw)*8));
+    camera.position=Vector3.Lerp(camera.position,d,1-Math.pow(.0008,dt));camera.setTarget(target);
+    document.getElementById('location-label').textContent='CITY TAXI · '+Math.round(Math.abs(state.vehicleSpeed)*3.6)+' KM/H';
+    return;
+  }
   const forward=new Vector3(Math.sin(state.yaw),0,Math.cos(state.yaw));
   const right=new Vector3(forward.z,0,-forward.x);
   let wish=Vector3.Zero();
