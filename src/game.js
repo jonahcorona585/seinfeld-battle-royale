@@ -309,11 +309,12 @@ function loadSave(){
   try{
     const saved=JSON.parse(localStorage.getItem('ny-showdown-save')||'null');
     if(!saved||!Array.isArray(saved.position)||saved.position.length!==3)return;
-    player.root.position.set(Number(saved.position[0])||0,0,Number(saved.position[2])||0);
-    state.yaw=Number(saved.yaw)||0;state.health=Math.max(1,Math.min(100,Number(saved.health)||100));
-    state.shield=Math.max(0,Math.min(100,Number(saved.shield)||50));
-    state.ammo=Math.max(0,Math.min(12,Number(saved.ammo)||12));
-    state.reserve=Math.max(0,Number(saved.reserve)||48);state.materials=Math.max(0,Number(saved.materials)||250);
+    const num=(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback;
+    player.root.position.set(num(saved.position[0],0),0,num(saved.position[2],0));
+    state.yaw=num(saved.yaw,0);state.health=Math.max(1,Math.min(100,num(saved.health,100)));
+    state.shield=Math.max(0,Math.min(100,num(saved.shield,50)));
+    state.ammo=Math.max(0,Math.min(12,num(saved.ammo,12)));
+    state.reserve=Math.max(0,num(saved.reserve,48));state.materials=Math.max(0,num(saved.materials,250));
     updateHUD();notify('YOUR LAST SESSION HAS BEEN RESTORED');
   }catch(error){console.warn('Local save could not be read',error);}
 }
