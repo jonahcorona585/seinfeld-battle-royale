@@ -273,7 +273,22 @@ for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
   const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
 }
 
-const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250,hasLoadedSave:false};
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250,hasLoadedSave:false,audioVolume:.55,stepTimer:0};
+let audioContext=null,masterGain=null;
+function initAudio(){
+  if(audioContext){if(audioContext.state==='suspended')audioContext.resume();return;}
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;
+  audioContext=new AudioCtx();masterGain=audioContext.createGain();masterGain.gain.value=state.audioVolume;masterGain.connect(audioContext.destination);
+}
+function playSfx(kind){
+  if(!audioContext||!masterGain)return;
+  const presets={shoot:[145,48,.095,'sawtooth'],jump:[155,280,.13,'triangle'],pickup:[520,920,.2,'sine'],build:[260,95,.16,'square'],step:[78,52,.055,'triangle'],reload:[340,175,.14,'square'],enter:[210,460,.22,'sine']};
+  const [start,end,duration,type]=presets[kind]||presets.step;
+  const now=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain();
+  osc.type=type;osc.frequency.setValueAtTime(start,now);osc.frequency.exponentialRampToValueAtTime(Math.max(1,end),now+duration);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.18,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  osc.connect(gain);gain.connect(masterGain);osc.start(now);osc.stop(now+duration+.01);
+}
 const keys=new Set();
 const buildingPieces=[];
 let ghost=null;
@@ -328,6 +343,7 @@ function saveGame(){
   }catch(error){console.warn('Local save could not be written',error);}
 }
 function enterGame(){
+  initAudio();playSfx('enter');
   if(!state.hasLoadedSave){loadSave();state.hasLoadedSave=true;}
   state.active=true;state.paused=false;
   document.getElementById('title-screen').classList.add('hidden');
@@ -344,6 +360,7 @@ document.getElementById('restart-button').addEventListener('click',()=>{player.r
 document.getElementById('settings-button').addEventListener('click',()=>{document.getElementById('settings-menu').classList.remove('hidden');document.exitPointerLock?.();});
 document.getElementById('close-settings').addEventListener('click',()=>{document.getElementById('settings-menu').classList.add('hidden');if(state.active&&!state.paused)canvas.requestPointerLock?.();});
 document.getElementById('sensitivity').addEventListener('input',e=>state.sensitivity=Number(e.target.value));
+document.getElementById('audio-volume').addEventListener('input',e=>{state.audioVolume=Number(e.target.value);if(masterGain)masterGain.gain.value=state.audioVolume;});
 document.getElementById('quality').addEventListener('change',e=>{engine.setHardwareScalingLevel(e.target.value==='high'?1:e.target.value==='medium'?1.35:1.8);});
 document.addEventListener('pointerlockchange',()=>{if(state.active&&!state.paused&&document.pointerLockElement!==canvas){state.paused=true;document.getElementById('pause-menu').classList.remove('hidden');}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas||!state.active||state.paused)return;state.yaw+=e.movementX*.0022*state.sensitivity;state.pitch=Math.max(-.15,Math.min(.62,state.pitch+e.movementY*.0018*state.sensitivity));});
@@ -408,7 +425,7 @@ function fireWeapon(){
   if(state.slot===5){if(state.health>=100&&state.shield>=100){notify('VITALITY IS ALREADY FULL');return;}state.health=Math.min(100,state.health+35);state.shield=Math.min(100,state.shield+15);updateHUD();notify('SUPPLY KIT USED');state.slot=1;selectSlot(1);return;}
   if(state.buildMode||performance.now()-state.lastShot<(state.slot===2?650:220))return;
   if(state.ammo<=0){notify('OUT OF AMMO · PRESS R');return;}
-  state.lastShot=performance.now();state.ammo--;updateHUD();
+  state.lastShot=performance.now();state.ammo--;updateHUD();playSfx('shoot');
   const ray=camera.getForwardRay(90);
   const hit=scene.pickWithRay(ray,m=>m.name==='head'||m.name==='jacket'||m.name==='trouser-leg'||m.name==='building-root');
   // Soft muzzle flash and a short-lived tracer are feedback only; no combat objective is imposed.
@@ -434,7 +451,7 @@ function createBuildGhost(){
 function placeBuild(){
   if(!ghost)return;
   if(state.materials<10){notify('NOT ENOUGH BUILD MATERIALS');return;}
-  state.materials-=10;updateHUD();
+  state.materials-=10;updateHUD();playSfx('build');
   const ramp=state.slot===4;
   const piece=MeshBuilder.CreateBox(ramp?'placed-ramp':'placed-wall',ramp?{width:5,height:.28,depth:5}:{width:5,height:3.2,depth:.3},scene);
   piece.position.copyFrom(ghost.position);piece.rotation.copyFrom(ghost.rotation);
@@ -490,6 +507,7 @@ function interact(){
     if(item.type==='ammo'){state.reserve+=24;notify('AMMO PICKED UP · +24');}
     else if(item.type==='medkit'){state.health=Math.min(100,state.health+35);state.shield=Math.min(100,state.shield+15);notify('SUPPLY KIT · VITALITY RESTORED');}
     else{state.materials+=50;notify('BUILD MATERIALS · +50');}
+    playSfx('pickup');
     item.mesh.dispose();item.ring.dispose();lootItems.splice(nearestLoot.index,1);updateHUD();return;
   }
   const nearestVehicle=vehicles.map(v=>({v,d:Vector3.Distance(p,v.root.position)})).sort((a,b)=>a.d-b.d)[0];
@@ -551,7 +569,7 @@ function updatePlayer(dt){
   const accel=state.grounded?34:12;
   state.velocity.x+=(wish.x*speed-state.velocity.x)*Math.min(1,accel*dt);
   state.velocity.z+=(wish.z*speed-state.velocity.z)*Math.min(1,accel*dt);
-  if(keys.has('Space')&&state.grounded){state.velocity.y=8.5;state.grounded=false;}
+  if(keys.has('Space')&&state.grounded){state.velocity.y=8.5;state.grounded=false;playSfx('jump');}
   state.velocity.y-=22*dt;
   const old=player.root.position.clone();
   const next=old.add(state.velocity.scale(dt));
@@ -561,6 +579,7 @@ function updatePlayer(dt){
   if(wish.lengthSquared()>.001){player.root.rotation.y=Math.atan2(wish.x,wish.z);state.walkTime+=dt*(sliding?13:sprint?12:8);}
   else state.walkTime+=dt*2;
   const moving=wish.lengthSquared()>.001;
+  if(moving&&state.grounded){state.stepTimer-=dt;if(state.stepTimer<=0){playSfx('step');state.stepTimer=sprint?.29:.42;}}
   player.legs[0].rotation.x=moving?Math.sin(state.walkTime)*.62:0;
   player.legs[1].rotation.x=moving?-Math.sin(state.walkTime)*.62:0;
   player.arms[0].rotation.x=moving?-Math.sin(state.walkTime)*.35:-.08;
