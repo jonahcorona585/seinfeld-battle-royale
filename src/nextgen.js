@@ -333,11 +333,19 @@ async function buildWorld() {
     console.warn('Optional authored assets could not be loaded', results.filter(r => r.status === 'rejected'));
   }
   setStatus('Preparing city lighting', 48);
+  let hdrTimeoutId;
   try {
-    const hdr = await new RGBELoader().loadAsync('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/urban_street_01_2k.hdr');
+    const hdr = await Promise.race([
+      new RGBELoader().loadAsync('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/urban_street_01_2k.hdr'),
+      new Promise((_, reject) => { hdrTimeoutId = setTimeout(() => reject(new Error('HDR environment timed out')), 12000); })
+    ]);
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = hdr;
-  } catch (error) { console.warn('HDR environment unavailable; using physical sun and sky fill.', error); }
+  } catch (error) {
+    console.warn('HDR environment unavailable; using physical sun and sky fill.', error);
+  } finally {
+    clearTimeout(hdrTimeoutId);
+  }
   worldReady = true;
 }
 
