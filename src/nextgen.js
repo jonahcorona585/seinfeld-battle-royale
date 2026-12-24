@@ -332,7 +332,24 @@ async function addPlayer(name) {
   if (select) select.value = name;
 }
 
+function addFallbackNPC(name, position) {
+  const group = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: name === 'Kramer' ? 0xc99b72 : 0xd8ad88, roughness: 0.9 });
+  const palette = { Jerry: 0x657184, George: 0x59616a, Elaine: 0x8b5a43, Kramer: 0x4b5b66 };
+  const coat = new THREE.MeshStandardMaterial({ color: palette[name] || palette.Jerry, roughness: 0.92 });
+  const legsMat = new THREE.MeshStandardMaterial({ color: 0x303944, roughness: 0.95 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.72, 4, 8), coat); torso.position.y = 0.88; group.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 10), skin); head.position.y = 1.57; group.add(head);
+  const limbs = [];
+  for (const side of [-1, 1]) {
+    const legPivot = new THREE.Group(); legPivot.position.set(side * 0.15, 0.58, 0); group.add(legPivot);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.5, 3, 7), legsMat); leg.position.y = -0.26; legPivot.add(leg); limbs.push(legPivot);
+  }
+  group.position.set(position[0], 0, position[2]); group.rotation.y = position[3] ?? Math.PI; scene.add(group);
+  npcs.push({ name, actor: null, model: group, mixer: null, position: new THREE.Vector3(position[0], 0, position[2]), fallbackLimbs: limbs, phase: 0, direction: 1, speed: 0.8 + npcs.length * 0.12 });
+}
 async function addNPC(name, position) {
+  if (lowPower) return addFallbackNPC(name, position);
   const actor = await buildCharacter(name, 'medium', ['idle', 'walk']);
   const model = actor.scene;
   model.position.set(position[0], 0, position[2]);
@@ -340,9 +357,31 @@ async function addNPC(name, position) {
   model.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
   scene.add(model);
   const mixer = new THREE.AnimationMixer(model);
-  const idle = actor.clip('idle');
-  if (idle) mixer.clipAction(idle).play();
-  npcs.push({ name, actor, model, mixer, position: new THREE.Vector3(position[0], 0, position[2]) });
+  const idle = actor.clip('idle'), walk = actor.clip('walk');
+  const idleAction = idle ? mixer.clipAction(idle) : null;
+  const walkAction = walk ? mixer.clipAction(walk) : null;
+  idleAction?.play();
+  npcs.push({ name, actor, model, mixer, idleAction, walkAction, position: new THREE.Vector3(position[0], 0, position[2]), direction: 1, speed: 0.85 + npcs.length * 0.12 });
+}
+function updatePedestrians(dt) {
+  for (const npc of npcs) {
+    if (npc.mixer) {
+      npc.position.z += npc.direction * npc.speed * dt;
+      if (npc.position.z > 112 || npc.position.z < 14) npc.direction *= -1;
+      npc.model.position.copy(npc.position);
+      npc.model.rotation.y = npc.direction > 0 ? 0 : Math.PI;
+      if (npc.walkAction) { npc.idleAction?.stop(); npc.walkAction.play(); }
+      npc.mixer.update(dt); npc.actor?.update?.(dt);
+    } else if (npc.fallbackLimbs) {
+      npc.position.z += npc.direction * npc.speed * dt;
+      if (npc.position.z > 112 || npc.position.z < 14) npc.direction *= -1;
+      npc.model.position.copy(npc.position);
+      npc.model.rotation.y = npc.direction > 0 ? 0 : Math.PI;
+      npc.phase += dt * 5.5;
+      const swing = Math.sin(npc.phase) * 0.42;
+      npc.fallbackLimbs[0].rotation.x = swing; npc.fallbackLimbs[1].rotation.x = -swing;
+    }
+  }
 }
 function nearestNpc() {
   if (!player || inTaxi || currentInterior) return null;
@@ -526,7 +565,7 @@ function updateMovement(dt) {
     fallbackRig.body.position.y = 0.92 + (stride > 0.12 ? Math.abs(Math.sin(fallbackWalkPhase * 2)) * 0.035 : 0);
   }
   if (playerMixer) { playerMixer.update(dt); window.__NY_SHOWDOWN__.actor?.update?.(dt); }
-  for (const npc of npcs) { npc.mixer.update(dt); npc.actor.update?.(dt); }
+  updatePedestrians(dt);
   window.__NY_SHOWDOWN__.playerPosition = playerPosition.toArray();
 }
 function updateCamera(dt) {
