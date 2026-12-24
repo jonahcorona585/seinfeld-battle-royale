@@ -142,6 +142,7 @@ function buildRoom(name,cx,cz,style){
   makeBox(name+'-right-wall',[.35,7.5,15],[cx+8.5,3.95,cz],mats.stone);
   makeBox(name+'-front-left',[6,7.5,.35],[cx-5.5,3.95,cz+7.5],mats.stone);
   makeBox(name+'-front-right',[6,7.5,.35],[cx+5.5,3.95,cz+7.5],mats.stone);
+  obstacles.push({x:cx,z:cz-7.5,w:17,d:.35,h:7.5},{x:cx-8.5,z:cz,w:.35,d:15,h:7.5},{x:cx+8.5,z:cz,w:.35,d:15,h:7.5},{x:cx-5.5,z:cz+7.5,w:6,d:.35,h:7.5},{x:cx+5.5,z:cz+7.5,w:6,d:.35,h:7.5});
   makeBox(name+'-ceiling',[17,.25,15],[cx,7.8,cz],mats.dark);
   if(style==='cafe'){
     makeBox('cafe-counter',[8,1.15,1.25],[cx,1.0,cz-5.2],mats.wood);
@@ -260,6 +261,7 @@ const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo
 const keys=new Set();
 const buildingPieces=[];
 let ghost=null;
+let ghostSlot=0;
 const toast=document.getElementById('toast');
 function notify(message){toast.textContent=message;toast.classList.add('show');state.toastTimer=2.2;}
 function updateHUD(){
@@ -369,6 +371,7 @@ function createBuildGhost(){
   if(ghost)ghost.dispose();
   const size=state.slot===4?{width:5,height:.28,depth:5}:{width:5,height:3.2,depth:.25};
   ghost=MeshBuilder.CreateBox('build-preview',size,scene);
+  ghostSlot=state.slot;
   const gm=new StandardMaterial('ghost-material',scene);gm.diffuseColor=new Color3(.25,.75,1);gm.alpha=.38;gm.emissiveColor=new Color3(.08,.3,.5);ghost.material=gm;
 }
 function placeBuild(){
@@ -402,7 +405,7 @@ function interact(){
 }
 function updateBuildGhost(){
   if(!state.buildMode)return;
-  if(!ghost)createBuildGhost();
+  if(!ghost||ghostSlot!==state.slot)createBuildGhost();
   const forward=new Vector3(Math.sin(state.yaw),0,Math.cos(state.yaw));
   const pos=player.root.position.add(forward.scale(6));
   ghost.position.set(Math.round(pos.x/2)*2,1.65,Math.round(pos.z/2)*2);
@@ -455,8 +458,9 @@ function updatePlayer(dt){
   let closest=null,dist=3.8;
   for(const n of npcs){const d=Vector3.Distance(player.root.position,n.actor.root.position);if(d<dist){dist=d;closest=n.name;}}
   state.nearby=closest;
-  document.getElementById('interaction-prompt').classList.toggle('hidden',!closest);
-  if(closest)document.getElementById('interaction-prompt').textContent='E  ·  TALK TO '+closest.toUpperCase();
+  document.getElementById('interaction-prompt').classList.toggle('hidden',!closest&&!state.interior);
+  if(state.interior)document.getElementById('interaction-prompt').textContent='E  ·  EXIT TO NEW YORK';
+  else if(closest)document.getElementById('interaction-prompt').textContent='E  ·  TALK TO '+closest.toUpperCase();
   const sectorX=Math.round(player.root.position.x/55),sectorZ=Math.round(player.root.position.z/55);
   document.getElementById('location-label').textContent=Math.abs(sectorX)+Math.abs(sectorZ)<1?'MIDTOWN':Math.abs(sectorX)>2?'UPTOWN / DOWNTOWN':'MANHATTAN';
   document.getElementById('clock-label').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
