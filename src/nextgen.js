@@ -241,6 +241,8 @@ const npcDialogue = {
   Kramer: 'I have got an idea. It involves a door, a shortcut, and absolutely no paperwork.',
   'Street Vendor': 'Hot pretzels, cold drinks. Been on this corner since the morning rush.',
   'Unhoused New Yorker': 'Morning. I know this block pretty well. Watch the traffic at the next corner.',
+  'Unhoused Neighbor': 'It is a tough stretch out here. Appreciate a little kindness from people passing by.',
+  'Fruit Vendor': 'Fresh fruit, right here. Take an apple for the walk.',
   'Neighborhood Resident': 'The avenue gets loud, but you learn the rhythm after a while.'
 };
 let playerPosition = new THREE.Vector3(0, 0, 7);
@@ -398,7 +400,7 @@ async function addPlayer(name) {
 function addFallbackNPC(name, position) {
   const group = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: name === 'Kramer' ? 0xc99b72 : 0xd8ad88, roughness: 0.9 });
-  const palette = { Jerry: 0x657184, George: 0x59616a, Elaine: 0x8b5a43, Kramer: 0x4b5b66, 'Street Vendor': 0x8a4d2f, 'Unhoused New Yorker': 0x5b625e, 'Neighborhood Resident': 0x536b70 };
+  const palette = { Jerry: 0x657184, George: 0x59616a, Elaine: 0x8b5a43, Kramer: 0x4b5b66, 'Street Vendor': 0x8a4d2f, 'Unhoused New Yorker': 0x5b625e, 'Unhoused Neighbor': 0x65584e, 'Neighborhood Resident': 0x536b70, 'Fruit Vendor': 0x536c4a };
   const coat = new THREE.MeshStandardMaterial({ color: palette[name] || palette.Jerry, roughness: 0.92 });
   const legsMat = new THREE.MeshStandardMaterial({ color: 0x303944, roughness: 0.95 });
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.72, 4, 8), coat); torso.position.y = 0.88; group.add(torso);
@@ -420,10 +422,10 @@ function addFallbackNPC(name, position) {
   }
   group.position.set(position[0], 0, position[2]); group.rotation.y = position[3] ?? Math.PI; scene.add(group);
   npcs.push({ name, actor: null, model: group, mixer: null, position: new THREE.Vector3(position[0], 0, position[2]), fallbackLimbs: limbs, phase: 0, direction: 1, speed: name === 'Street Vendor' ? 0 : 0.34 + (npcs.length % 3) * 0.08 });
-  if(name==='Street Vendor'){
+  if(name.includes('Vendor')){
     const cart=new THREE.Group(),metal=new THREE.MeshStandardMaterial({color:0x303b42,metalness:.55,roughness:.5}),red=new THREE.MeshStandardMaterial({color:0x9c3e32,roughness:.8});
     const base=new THREE.Mesh(new THREE.BoxGeometry(1.35,.72,.72),metal);base.position.y=.65;cart.add(base);
-    const canopy=new THREE.Mesh(new THREE.BoxGeometry(1.65,.12,.95),red);canopy.position.y=1.35;cart.add(canopy);
+    const canopy=new THREE.Mesh(new THREE.BoxGeometry(1.65,.12,.95),name==='Fruit Vendor'?new THREE.MeshStandardMaterial({color:0x4c7849,roughness:.8}):red);canopy.position.y=1.35;cart.add(canopy);
     for(const side of [-1,1]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.18,.055,8,16),metal);wheel.position.set(side*.48,.25,.4);cart.add(wheel);}
     cart.position.set(position[0]+.9,0,position[2]);scene.add(cart);npcs[npcs.length-1].cart=cart;
   }
@@ -722,10 +724,12 @@ function updateMovement(dt) {
   strafeInput += touchAxes.x;
   let x = forward.x * forwardInput + right.x * strafeInput;
   let z = forward.z * forwardInput + right.z * strafeInput;
-  const moving = Math.hypot(x, z) > 0.001;
-  if (moving) { const len = Math.hypot(x, z); x /= len; z /= len; }
+  const inputMagnitude = Math.min(1, Math.hypot(x, z));
+  const moving = inputMagnitude > 0.035;
+  if (moving) { x /= Math.max(inputMagnitude, 0.001); z /= Math.max(inputMagnitude, 0.001); }
   const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const speed = running ? 6.2 : 3.15;
+  const targetSpeed = speed * inputMagnitude;
   if (inTaxi) {
     taxiSpeed += ((moving ? (keys.has('KeyS') ? -7 : 10) : 0) - taxiSpeed) * Math.min(1, dt * 2.2);
     const steering = (keys.has('KeyA') ? 1 : 0) - (keys.has('KeyD') ? 1 : 0);
@@ -736,8 +740,8 @@ function updateMovement(dt) {
     lastTaxiMovement = { moving, speed: taxiSpeed, keys: [...keys], position: playerPosition.toArray() };
   } else {
     const response = moving ? 1 - Math.exp(-dt * (running ? 8.5 : 10.5)) : 1 - Math.exp(-dt * 12);
-    movementVelocity.x += (x * speed - movementVelocity.x) * response;
-    movementVelocity.z += (z * speed - movementVelocity.z) * response;
+    movementVelocity.x += (x * targetSpeed - movementVelocity.x) * response;
+    movementVelocity.z += (z * targetSpeed - movementVelocity.z) * response;
     const nextX = playerPosition.x + movementVelocity.x * dt;
     const nextZ = playerPosition.z + movementVelocity.z * dt;
     const blockedX = blocked(nextX, playerPosition.z);
@@ -757,7 +761,7 @@ function updateMovement(dt) {
     playerPosition.y += verticalVelocity * dt;
     if (playerPosition.y <= 0) { playerPosition.y = 0; verticalVelocity = 0; onGround = true; }
     player.position.copy(playerPosition);
-    if (locomotion) locomotion.speed = moving ? speed : 0;
+    if (locomotion) locomotion.speed = targetSpeed;
   }
   if (fallbackRig) {
     const stride = Math.hypot(movementVelocity.x, movementVelocity.z);
@@ -950,7 +954,9 @@ function startGame() {
       catch (error) { console.warn('Optional neighborhood character failed to load:', others[i], error); }
     }
     addFallbackNPC('Street Vendor', [-8.7, 0, 42, 0]);
+    addFallbackNPC('Fruit Vendor', [8.7, 0, 58, Math.PI]);
     addFallbackNPC('Unhoused New Yorker', [8.7, 0, 48, Math.PI]);
+    addFallbackNPC('Unhoused Neighbor', [-8.7, 0, 98, 0]);
     addFallbackNPC('Neighborhood Resident', [-8.7, 0, 76, 0]);
   }).catch(error => {
     console.warn('City assets remain partially available:', error);
@@ -1037,7 +1043,7 @@ document.querySelector('#run-button')?.addEventListener('pointerup',()=>keys.del
 document.querySelector('#run-button')?.addEventListener('pointercancel',()=>keys.delete('ShiftLeft'));
 document.querySelector('#talk-button')?.addEventListener('click',interact);
 
-document.querySelector('#jump-button')?.addEventListener('click', () => { if (onGround) { verticalVelocity = 7.4; onGround = false; } });
+
 
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
