@@ -51,7 +51,6 @@ ground.position.y=-0.08; ground.material=mats.asphalt; ground.receiveShadows=tru
 const obstacles=[];
 const vehicles=[];
 const lootItems=[];
-const vehicles=[];
 
 function addBuilding(x,z,w,d,h,material,kind='block') {
   const root=new TransformNode('building-root',scene);
