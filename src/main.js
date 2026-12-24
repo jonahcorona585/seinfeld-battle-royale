@@ -350,7 +350,7 @@ function moveStick(e){
 }
 function releaseStick(){stickPointer=null;setStickKeys(0,0);stick.querySelector('i').style.transform='translate(0,0)';}
 stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);stick.addEventListener('lostpointercapture',releaseStick);
-function bindTouchHold(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(key);el.setPointerCapture(e.pointerId);});const up=()=>keys.delete(key);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
+function bindTouchHold(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();if(key==='Fire'&&state.buildMode)placeBuild();else keys.add(key);el.setPointerCapture(e.pointerId);});const up=()=>keys.delete(key);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
 bindTouchHold('touch-jump','Space');bindTouchHold('touch-sprint','ShiftLeft');bindTouchHold('touch-fire','Fire');
 document.getElementById('touch-interact').addEventListener('pointerdown',e=>{e.preventDefault();interact();});
 let touchLook=null;
@@ -469,6 +469,7 @@ function updatePlayer(dt){
     state.vehicleSpeed=Math.max(-7,Math.min(23,state.vehicleSpeed));
     const steer=(keys.has('KeyA')?1:0)-(keys.has('KeyD')?1:0);
     v.root.rotation.y+=steer*dt*(.65+Math.abs(state.vehicleSpeed)*.035)*Math.sign(state.vehicleSpeed||1);
+    state.yaw=v.root.rotation.y;
     v.root.position.addInPlace(new Vector3(Math.sin(v.root.rotation.y),0,Math.cos(v.root.rotation.y)).scale(state.vehicleSpeed*dt));
     player.root.position.copyFrom(v.root.position);player.root.rotation.y=v.root.rotation.y;
     const target=player.root.position.add(new Vector3(0,1.8,0));
