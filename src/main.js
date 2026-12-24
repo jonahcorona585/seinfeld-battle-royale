@@ -281,6 +281,35 @@ canvas.addEventListener('pointerdown',e=>{
   if(e.button===2&&state.buildMode)state.buildRotation+=Math.PI/2;
 });
 document.querySelectorAll('.hot-slot').forEach(b=>b.addEventListener('click',()=>selectSlot(Number(b.dataset.slot))));
+
+const touchControls=document.getElementById('touch-controls');
+if(navigator.maxTouchPoints>0||matchMedia('(max-width: 700px)').matches)touchControls.classList.remove('hidden');
+const stick=document.getElementById('move-stick');
+let stickPointer=null;
+function setStickKeys(dx,dy){
+  for(const k of ['KeyW','KeyA','KeyS','KeyD'])keys.delete(k);
+  if(dy<-.22)keys.add('KeyW');if(dy>.22)keys.add('KeyS');
+  if(dx<-.22)keys.add('KeyA');if(dx>.22)keys.add('KeyD');
+}
+stick.addEventListener('pointerdown',e=>{stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e);});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer)moveStick(e);});
+function moveStick(e){
+  const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=(e.clientX-cx)/(r.width*.38),dy=(e.clientY-cy)/(r.height*.38);
+  const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
+  stick.querySelector('i').style.transform=`translate(${dx*34}px,${dy*34}px)`;
+  setStickKeys(dx,dy);
+}
+function releaseStick(){stickPointer=null;setStickKeys(0,0);stick.querySelector('i').style.transform='translate(0,0)';}
+stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);stick.addEventListener('lostpointercapture',releaseStick);
+function bindTouchHold(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(key);el.setPointerCapture(e.pointerId);});const up=()=>keys.delete(key);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
+bindTouchHold('touch-jump','Space');bindTouchHold('touch-sprint','ShiftLeft');bindTouchHold('touch-fire','Fire');
+document.getElementById('touch-interact').addEventListener('pointerdown',e=>{e.preventDefault();interact();});
+let touchLook=null;
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.target.closest('.touch-controls'))touchLook={x:e.clientX,y:e.clientY};});
+canvas.addEventListener('pointermove',e=>{if(!touchLook||e.pointerType!=='touch')return;const dx=e.clientX-touchLook.x,dy=e.clientY-touchLook.y;touchLook={x:e.clientX,y:e.clientY};state.yaw+=dx*.004*state.sensitivity;state.pitch=Math.max(-.15,Math.min(.62,state.pitch+dy*.003*state.sensitivity));});
+canvas.addEventListener('pointerup',()=>touchLook=null);canvas.addEventListener('pointercancel',()=>touchLook=null);
+
 function selectSlot(slot){
   state.slot=slot;
   const items={1:['CITY PISTOL',12],2:['TACTICAL SHOTGUN',6],3:['BUILD: WALL',0],4:['BUILD: RAMP',0],5:['MED KIT',0]};
@@ -359,6 +388,7 @@ function updatePlayer(dt){
   if(keys.has('KeyD'))wish.addInPlace(right);
   if(keys.has('KeyA'))wish.subtractInPlace(right);
   if(wish.lengthSquared()>0)wish.normalize();
+  if(keys.has('Fire'))fireWeapon();
   const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight');
   const sliding=(keys.has('ControlLeft')||keys.has('ControlRight'))&&sprint;
   const speed=sliding?12.5:sprint?9.7:6.2;
