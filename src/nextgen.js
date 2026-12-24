@@ -4,23 +4,24 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 
 const canvas = document.querySelector('#renderCanvas');
+canvas.tabIndex = 0;
 const isMobile = matchMedia('(max-width: 700px)').matches;
 const scene = new THREE.Scene();
 scene.background = null;
 scene.environmentIntensity = 1.18;
 scene.fog = new THREE.FogExp2(0x9eb6c4, 0.0015);
 const sky = new Sky();
-sky.scale.setScalar(450000);
+sky.scale.setScalar(400);
 const skyUniforms = sky.material.uniforms;
 skyUniforms['turbidity'].value = 8;
 skyUniforms['rayleigh'].value = 2.1;
 skyUniforms['mieCoefficient'].value = 0.004;
 skyUniforms['mieDirectionalG'].value = 0.82;
-const sunDirection = new THREE.Vector3(-0.48, 0.76, -0.34).normalize();
+const sunDirection = new THREE.Vector3(-0.48, 0.76, 0.34).normalize();
 skyUniforms['sunPosition'].value.copy(sunDirection);
 scene.add(sky);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 650);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 650);
 camera.position.set(0, 4.2, -9);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 1.65));
@@ -86,7 +87,7 @@ asphaltTexture.wrapS = asphaltTexture.wrapT = THREE.RepeatWrapping;
 asphaltTexture.repeat.set(28, 28);
 asphaltTexture.colorSpace = THREE.SRGBColorSpace;
 const asphalt = new THREE.MeshStandardMaterial({ map: asphaltTexture, color: 0x85888b, roughness: 0.94 });
-const concrete = new THREE.MeshStandardMaterial({ color: 0xaaa9a3, roughness: 0.92 });
+const concrete = new THREE.MeshStandardMaterial({ color: 0x777b80, roughness: 0.94 });
 const paint = new THREE.MeshStandardMaterial({ color: 0xe6dfc8, roughness: 0.82 });
 const darkGlass = new THREE.MeshPhysicalMaterial({ color: 0x172b3a, roughness: 0.22, metalness: 0.32, clearcoat: 0.6 });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), asphalt);
@@ -164,6 +165,8 @@ let playerPosition = new THREE.Vector3(0, 0, 7);
 let verticalVelocity = 0, onGround = true, yaw = 0, pitch = 0.24;
 let taxi = null, inTaxi = false, taxiSpeed = 0, trafficCars = [];
 let currentInterior = null;
+let cafeInteriorObject = null, apartmentInteriorObject = null, cafeInteriorSign = null, apartmentInteriorSign = null;
+let lastKeyCode = '';
 const exteriorReturn = new THREE.Vector3();
 const keys = new Set();
 const clock = new THREE.Clock();
@@ -270,12 +273,16 @@ async function buildWorld() {
 
   // Cutaway interiors are real 3D sets, entered through the corresponding street doors.
   if (loaded.has('cafeInterior')) {
-    placeAsset('cafeInterior', [-10, 0, 100], 8.5, 0);
-    makeSign("MONK'S CAFE", -10, 4.8, 92.5, 4.5);
+    cafeInteriorObject = placeAsset('cafeInterior', [-10, 0, 100], 8.5, 0);
+    cafeInteriorSign = makeSign("MONK'S CAFE", -10, 4.8, 92.5, 4.5);
+    if (cafeInteriorObject) cafeInteriorObject.visible = false;
+    if (cafeInteriorSign) cafeInteriorSign.visible = false;
   }
   if (loaded.has('apartmentInterior')) {
-    placeAsset('apartmentInterior', [20, 0, 100], 8.5, 0);
-    makeSign("JERRY'S APARTMENT", 20, 4.8, 92.5, 4.5);
+    apartmentInteriorObject = placeAsset('apartmentInterior', [20, 0, 100], 8.5, 0);
+    apartmentInteriorSign = makeSign("JERRY'S APARTMENT", 20, 4.8, 92.5, 4.5);
+    if (apartmentInteriorObject) apartmentInteriorObject.visible = false;
+    if (apartmentInteriorSign) apartmentInteriorSign.visible = false;
   }
 
   placeAsset('dumpster', [-13, 0, 44], 1.9, 0);
@@ -363,11 +370,12 @@ function updateMovement(dt) {
 function updateCamera(dt) {
   const targetSource = inTaxi && taxi ? taxi.position : playerPosition;
   const target = new THREE.Vector3(targetSource.x, targetSource.y + (inTaxi ? 1.35 : 1.42), targetSource.z);
-  const distance = inTaxi ? 10.5 : 7.6;
+  const distance = inTaxi ? 9.5 : 6.3;
+  const shoulder = inTaxi ? 0 : 0.48;
   const desired = new THREE.Vector3(
-    target.x + Math.sin(yaw) * distance,
-    target.y + 2.5 + pitch * 5.2,
-    target.z - Math.cos(yaw) * distance
+    target.x + Math.sin(yaw) * distance + Math.cos(yaw) * shoulder,
+    target.y + 2.1 + pitch * 4.4,
+    target.z - Math.cos(yaw) * distance + Math.sin(yaw) * shoulder
   );
   camera.position.lerp(desired, 1 - Math.exp(-dt * 7.5));
   camera.lookAt(target);
@@ -381,7 +389,10 @@ function interact() {
   if (currentInterior) {
     playerPosition.copy(exteriorReturn);
     player.position.copy(playerPosition);
-    const name = currentInterior === 'monks' ? "Monk's Cafe" : "Jerry's apartment";
+    if (cafeInteriorObject) cafeInteriorObject.visible = false;
+    if (cafeInteriorSign) cafeInteriorSign.visible = false;
+    if (apartmentInteriorObject) apartmentInteriorObject.visible = false;
+    if (apartmentInteriorSign) apartmentInteriorSign.visible = false;
     currentInterior = null;
     notify('Back outside on the Manhattan street.');
     return;
@@ -395,6 +406,8 @@ function interact() {
   if (assetGroups.cafeInterior && Math.abs(playerPosition.x + 16) < 6 && Math.abs(playerPosition.z - 35) < 10) {
     exteriorReturn.copy(playerPosition);
     currentInterior = 'monks';
+    if (cafeInteriorObject) cafeInteriorObject.visible = true;
+    if (cafeInteriorSign) cafeInteriorSign.visible = true;
     playerPosition.set(-10, 0, 100);
     player.position.copy(playerPosition);
     notify("Welcome to Monk's Cafe · Press E to leave.");
@@ -403,6 +416,8 @@ function interact() {
   if (assetGroups.apartmentInterior && Math.abs(playerPosition.x - 16) < 6 && Math.abs(playerPosition.z - 35) < 10) {
     exteriorReturn.copy(playerPosition);
     currentInterior = 'jerry';
+    if (apartmentInteriorObject) apartmentInteriorObject.visible = true;
+    if (apartmentInteriorSign) apartmentInteriorSign.visible = true;
     playerPosition.set(20, 0, 100);
     player.position.copy(playerPosition);
     notify("Jerry's apartment · Press E to leave.");
@@ -416,14 +431,16 @@ function updateHud() {
   const mode = document.querySelector('#mode-label');
   if (mode) mode.textContent = inTaxi ? 'DRIVING' : 'FREE ROAM';
   const hint = document.querySelector('#interaction-hint');
-  if (hint) hint.textContent = inTaxi ? 'E  EXIT TAXI' : nearestTaxi() ? 'E  ENTER TAXI' : 'WASD MOVE  ·  SHIFT RUN  ·  SPACE JUMP';
+  const nearCafe = Math.abs(playerPosition.x + 16) < 6 && Math.abs(playerPosition.z - 35) < 10 && Boolean(cafeInteriorObject);
+  const nearApartment = Math.abs(playerPosition.x - 16) < 6 && Math.abs(playerPosition.z - 35) < 10 && Boolean(apartmentInteriorObject);
+  if (hint) hint.textContent = currentInterior ? 'E  EXIT INTERIOR' : inTaxi ? 'E  EXIT TAXI' : nearestNpc() ? 'E  TALK' : nearestTaxi() ? 'E  ENTER TAXI' : nearCafe ? "E  ENTER MONK'S CAFE" : nearApartment ? "E  ENTER JERRY'S APARTMENT" : 'WASD MOVE  ·  SHIFT RUN  ·  SPACE JUMP';
 }
 
 window.__NY_SHOWDOWN__ = {
   scene, camera, renderer,
   getPlayerPosition: () => playerPosition.toArray(),
   getCameraPosition: () => camera.position.toArray(),
-  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, interior: currentInterior, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length }),
+  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, interior: currentInterior, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length, keys: [...keys], lastKeyCode }),
   actor: null
 };
 
@@ -474,13 +491,14 @@ async function startGame() {
     setStatus('Creating your character', 55);
     await addPlayer(chosen);
     const others = ['Jerry', 'George', 'Elaine', 'Kramer'].filter(name => name !== chosen);
-    const positions = [[-5, 0, 1, 0.4], [5, 0, -3, Math.PI - 0.4], [8, 0, 6, Math.PI]];
+    const positions = [[-3.2, 0, 2.5, 0.4], [3.2, 0, 2.5, -0.4], [0, 0, -3.2, Math.PI]];
     for (let i = 0; i < others.length; i++) {
       setStatus('Bringing the neighborhood to life', 72 + i * 7);
       await addNPC(others[i], positions[i]);
     }
     setStatus('Finalizing the world', 95);
     started = true;
+    canvas.focus();
     document.querySelector('#title-screen')?.classList.add('hidden');
     document.querySelector('#hud')?.classList.remove('hidden');
     document.querySelector('#loading-screen')?.classList.add('done');
@@ -498,6 +516,7 @@ document.querySelector('#enter-world')?.addEventListener('click', startGame);
 document.querySelector('#character-select')?.addEventListener('change', e => { selectedCharacter = e.target.value; });
 document.querySelector('#interact-button')?.addEventListener('click', interact);
 document.addEventListener('keydown', e => {
+  lastKeyCode = e.code;
   keys.add(e.code);
   if (e.code === 'KeyE' && !e.repeat) interact();
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -509,6 +528,7 @@ document.addEventListener('mousemove', e => {
     pitch = THREE.MathUtils.clamp(pitch + e.movementY * 0.0012, 0.08, 0.72);
   }
 });
+canvas.addEventListener('pointerdown', () => canvas.focus());
 canvas.addEventListener('click', () => { if (started && matchMedia('(pointer:fine)').matches && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
 
 let touchStart = null, touchMode = '';
