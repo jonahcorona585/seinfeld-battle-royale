@@ -416,15 +416,39 @@ function buildMonksShortcutScene(){
  scene.add(root);root.visible=false;monksShortcutScene=root;return root;
 }
 function openMonksCafe(){
- if(!started)startGame();
- if(inTaxi){inTaxi=false;gameMode="on-foot";if(player)player.visible=true;}
- if(currentInterior==="jerry"){if(apartmentInteriorObject)apartmentInteriorObject.visible=false;if(apartmentInteriorSign)apartmentInteriorSign.visible=false;}
- exteriorReturn.copy(playerPosition);currentInterior="monks";
- if(cafeInteriorObject)cafeInteriorObject.visible=false;if(cafeInteriorSign)cafeInteriorSign.visible=false;
- buildMonksShortcutScene().visible=true;playerPosition.set(-10,0,94);
- if(player){player.position.copy(playerPosition);player.visible=true;}
- yaw=0;pitch=.16;movementVelocity.set(0,0,0);keys.clear();gameMode="on-foot";canvas.focus();
- notify("Monk's Cafe: Jerry, George, Elaine and Kramer are seated at the booth. Press E to leave.");
+  // The title-screen and HUD shortcuts both enter the playable world first,
+  // then place the player directly inside the dedicated Monk's set.
+  if (!started) startGame();
+  if (!player) addFallbackPlayer(selectedCharacter || 'Jerry');
+  if (inTaxi) {
+    inTaxi = false;
+    gameMode = 'on-foot';
+    if (player) player.visible = true;
+  }
+  if (currentInterior === 'jerry') {
+    if (apartmentInteriorObject) apartmentInteriorObject.visible = false;
+    if (apartmentInteriorSign) apartmentInteriorSign.visible = false;
+  }
+  if (currentInterior !== 'monks') exteriorReturn.copy(playerPosition);
+  currentInterior = 'monks';
+  if (cafeInteriorObject) cafeInteriorObject.visible = false;
+  if (cafeInteriorSign) cafeInteriorSign.visible = false;
+  if (apartmentInteriorObject) apartmentInteriorObject.visible = false;
+  if (apartmentInteriorSign) apartmentInteriorSign.visible = false;
+  buildMonksShortcutScene().visible = true;
+  playerPosition.set(-10, 0, 94);
+  player.position.copy(playerPosition);
+  player.visible = true;
+  yaw = 0;
+  pitch = 0.16;
+  movementVelocity.set(0, 0, 0);
+  verticalVelocity = 0;
+  onGround = true;
+  keys.clear();
+  gameMode = 'on-foot';
+  canvas.focus();
+  updateHud();
+  notify("Monk's Cafe: Jerry, George, Elaine and Kramer are seated at the booth. Press E to leave.");
 }
 
 function nearestNpc() {
@@ -711,7 +735,7 @@ window.__NY_SHOWDOWN__ = {
   scene, camera, renderer,
   getPlayerPosition: () => playerPosition.toArray(),
   getCameraPosition: () => camera.position.toArray(),
-  getState: () => ({ ready: worldReady, started, frameCount, lastFrameDelta, lastMovement, mode: gameMode, vehicle: inTaxi, interior: currentInterior, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length, keys: [...keys], lastKeyCode, collisionAtPlayer: blocked(playerPosition.x, playerPosition.z), blockingColliders: colliders.filter(c => playerPosition.x + playerRadius > c.minX && playerPosition.x - playerRadius < c.maxX && playerPosition.z + playerRadius > c.minZ && playerPosition.z - playerRadius < c.maxZ), playerPosition: playerPosition.toArray() }),
+  getState: () => ({ ready: worldReady, started, frameCount, lastFrameDelta, lastMovement, mode: gameMode, vehicle: inTaxi, interior: currentInterior, monksSceneVisible: Boolean(monksShortcutScene?.visible), character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length, keys: [...keys], lastKeyCode, collisionAtPlayer: blocked(playerPosition.x, playerPosition.z), blockingColliders: colliders.filter(c => playerPosition.x + playerRadius > c.minX && playerPosition.x - playerRadius < c.maxX && playerPosition.z + playerRadius > c.minZ && playerPosition.z - playerRadius < c.maxZ), playerPosition: playerPosition.toArray() }),
   actor: null
 };
 
