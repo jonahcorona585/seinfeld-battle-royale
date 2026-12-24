@@ -262,17 +262,6 @@ function buildRoom(name,cx,cz,style){
     }
     makeBox('peterman-mirror',[4,3,.12],[cx+6,3.5,cz-7.2],mats.glass);
   }
-    makeBox('apartment-sofa',[5,1.25,1.5],[cx-3,.95,cz+3],mats.navy);
-    makeBox('apartment-sofa-back',[5,1.3,.35],[cx-3,1.5,cz+3.55],mats.navy);
-    makeBox('apartment-coffee-table',[3,.3,1.6],[cx,1.05,cz+1],mats.wood);
-    makeBox('apartment-tv',[3,1.8,.25],[cx+6,2.0,cz-4.8],mats.dark);
-    makeBox('apartment-tv-stand',[4,.7,1],[cx+6,.65,cz-4.8],mats.wood);
-    makeBox('apartment-kitchen',[5,1.2,1.2],[cx-4,1.0,cz-5.4],mats.white);
-    makeBox('apartment-kitchen-top',[5,.16,1.3],[cx-4,1.68,cz-5.4],mats.dark);
-    makeBox('apartment-window',[5,2.8,.12],[cx+2,4.2,cz-7.25],mats.glass);
-    makeBox('apartment-desk',[2.8,.18,1.4],[cx+5,1.5,cz+4.5],mats.wood);
-    makeBox('apartment-chair',[.8,1.1,.8],[cx+5,.95,cz+5.7],mats.dark);
-  }
   const sign=MeshBuilder.CreatePlane(name+'-room-label',{width:6,height:1},scene);
   sign.position.set(cx,6.6,cz+7.28);
   const texture=new DynamicTexture(name+'-room-label-text',{width:512,height:96},scene,false);
