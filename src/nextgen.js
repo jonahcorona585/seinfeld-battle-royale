@@ -198,6 +198,28 @@ async function addPlayer(name) {
   if (select) select.value = name;
 }
 
+async function addNPC(name, position) {
+  const actor = await buildCharacter(name, 'medium', ['idle', 'walk']);
+  const model = actor.scene;
+  model.position.set(position[0], 0, position[2]);
+  model.rotation.y = position[3] ?? Math.PI;
+  model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(model);
+  const mixer = new THREE.AnimationMixer(model);
+  const idle = actor.clip('idle');
+  if (idle) mixer.clipAction(idle).play();
+  npcs.push({ name, actor, model, mixer, position: new THREE.Vector3(position[0], 0, position[2]) });
+}
+function nearestNpc() {
+  if (!player || inTaxi) return null;
+  let nearest = null, best = 3.8;
+  for (const npc of npcs) {
+    const d = playerPosition.distanceTo(npc.position);
+    if (d < best) { nearest = npc; best = d; }
+  }
+  return nearest;
+}
+
 async function buildWorld() {
   setStatus('Loading authored New York assets', 10);
   const keysToLoad = ['cityBlock', 'apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster'];
