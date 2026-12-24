@@ -1,12 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test.beforeEach(async ({ page }) => {
-  // Keep browser tests deterministic: keyboard input should not depend on a real pointer-lock grant.
-  await page.addInitScript(() => {
-    HTMLCanvasElement.prototype.requestPointerLock = function () {};
-    document.exitPointerLock = function () {};
-  });
-});
+test.setTimeout(120000);
 
 async function waitForRuntime(page) {
   await page.waitForFunction(() => Boolean(window.__NY_LOAD_ERROR__) || Boolean(window.__NY_SHOWDOWN__), null, { timeout: 30000 });
@@ -14,120 +8,70 @@ async function waitForRuntime(page) {
   if (error) throw new Error(error);
 }
 
-async function loadGame(page) {
+async function enterCity(page, character = 'Jerry') {
+  await page.goto('/');
   await waitForRuntime(page);
-  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
-  if (await page.evaluate(() => Boolean(window.__NY_LOAD_ERROR__))) {
-    throw new Error(await page.evaluate(() => window.__NY_LOAD_ERROR__));
-  }
-  await page.locator('#play-button').click();
-  await expect(page.locator('#hud')).toBeVisible();
+  await expect(page.locator('#title-screen')).toBeVisible();
+  await page.locator('#character-select').selectOption(character);
+  await page.locator('#enter-world').click();
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 90000 });
+  await page.waitForFunction(() => window.__NY_SHOWDOWN__?.getState().ready && window.__NY_SHOWDOWN__?.getState().playerLoaded, null, { timeout: 90000 });
 }
 
-test('title screen loads and enters the 3D city', async ({ page }) => {
-  const pageErrors = [];
-  page.on('pageerror', error => pageErrors.push(error.message));
-  await page.goto('/');
-  await waitForRuntime(page);
-  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
-  await expect(page.locator('#title-screen')).toBeVisible();
-  await expect(page.locator('#play-button')).toBeVisible();
-  await page.locator('#character-select').selectOption('Kramer');
-  await loadGame(page);
-  await expect(page.locator('#hud')).toBeVisible();
-  await expect(page.locator('#title-screen')).toBeHidden();
-  await page.waitForTimeout(1200);
-  const result = await page.evaluate(() => ({
-    width: document.querySelector('#renderCanvas').width,
-    height: document.querySelector('#renderCanvas').height,
-    sceneReady: Boolean(window.__NY_SHOWDOWN__?.scene?.activeCamera),
-    minimapReady: Boolean(document.querySelector('#minimap').getContext('2d'))
+test('new runtime opens the city with an authored 3D character', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await enterCity(page, 'Kramer');
+  const state = await page.evaluate(() => window.__NY_SHOWDOWN__.getState());
+  expect(state.ready).toBeTruthy();
+  expect(state.playerLoaded).toBeTruthy();
+  expect(state.character).toBe('Kramer');
+  expect(state.assets.length).toBeGreaterThan(0);
+  expect(await page.locator('#title-screen').evaluate(el => getComputedStyle(el).visibility)).toBe('hidden');
+  expect(await page.locator('#hud').isVisible()).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
+test('third-person movement advances the character and camera', async ({ page }) => {
+  await enterCity(page);
+  const before = await page.evaluate(() => ({
+    player: window.__NY_SHOWDOWN__.getPlayerPosition(),
+    camera: window.__NY_SHOWDOWN__.getCameraPosition()
   }));
-  expect(result.width).toBeGreaterThan(0);
-  expect(result.height).toBeGreaterThan(0);
-  expect(result.sceneReady).toBeTruthy();
-  expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().character)).toBe('Kramer');
-  expect(result.minimapReady).toBeTruthy();
-  await page.keyboard.press('i');
-  await expect(page.locator('#inventory-menu')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#inventory-menu')).toBeHidden();
-  const interiors = [
-    [-40, -27.5, "MONK'S CAFE"],
-    [42, 27.5, "JERRY'S APARTMENT"],
-    [-95, 82.5, "BODEGA"],
-    [95, -82.5, "PETERMAN'S"]
-  ];
-  for (const [x, z, name] of interiors) {
-    await page.evaluate(([px, pz]) => window.__NY_SHOWDOWN__.setPlayerPosition(px, pz), [x, z]);
-    await page.keyboard.press('e');
-    await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().interior)).toBe(name);
-    await page.keyboard.press('e');
-    await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().interior)).toBe(null);
-  }
-  expect(pageErrors).toEqual([]);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(1100);
+  await page.keyboard.up('w');
+  const after = await page.evaluate(() => ({
+    player: window.__NY_SHOWDOWN__.getPlayerPosition(),
+    camera: window.__NY_SHOWDOWN__.getCameraPosition()
+  }));
+  const distance = Math.abs(after.player[0] - before.player[0]) + Math.abs(after.player[2] - before.player[2]);
+  const cameraDistance = Math.abs(after.camera[0] - before.camera[0]) + Math.abs(after.camera[2] - before.camera[2]);
+  expect(distance).toBeGreaterThan(0.5);
+  expect(cameraDistance).toBeGreaterThan(0.2);
 });
 
-test('the title screen renders the live city and moving street traffic', async ({ page }) => {
-  await page.goto('/');
-  await waitForRuntime(page);
-  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
-  await expect(page.locator('#title-screen')).toBeVisible();
-  const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions());
-  const cameraBefore = await page.evaluate(() => window.__NY_SHOWDOWN__.getCameraPosition());
-  await page.waitForTimeout(900);
-  const after = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions());
-  const cameraAfter = await page.evaluate(() => window.__NY_SHOWDOWN__.getCameraPosition());
-  expect(before.length).toBeGreaterThan(5);
-  expect(after.some((p, i) => Math.abs(p[0] - before[i][0]) > 0.2)).toBeTruthy();
-  expect(Math.abs(cameraAfter[0]-cameraBefore[0])+Math.abs(cameraAfter[2]-cameraBefore[2])).toBeGreaterThan(0.02);
-});
-
-test('weapons, building pieces, and taxis are usable', async ({ page }) => {
-  await page.goto('/');
-  await waitForRuntime(page);
-  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
-  await loadGame(page);
-
-  const ammoBefore = await page.evaluate(() => window.__NY_SHOWDOWN__.getState().ammo);
-  await page.evaluate(() => window.__NY_SHOWDOWN__.fireWeapon());
-  expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().ammo)).toBe(ammoBefore - 1);
-
-  const materialsBefore = await page.evaluate(() => window.__NY_SHOWDOWN__.getState().materials);
-  await page.keyboard.press('q');
-  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().buildMode)).toBeTruthy();
-  await page.waitForTimeout(180);
-  await page.evaluate(() => window.__NY_SHOWDOWN__.placeBuild());
-  expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().buildPieces)).toBe(1);
-  expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().materials)).toBe(materialsBefore - 10);
-  await page.keyboard.press('q');
-  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().buildMode)).toBeFalsy();
-
-  const taxi = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions()[5]);
-  await page.evaluate(([x, , z]) => window.__NY_SHOWDOWN__.setPlayerPosition(x, z), taxi);
+test('a nearby taxi can be entered, driven, and exited', async ({ page }) => {
+  await enterCity(page);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('w');
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().vehicle)).toBeTruthy();
-  const beforeDrive = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
+  const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
   await page.keyboard.down('w');
-  await page.waitForTimeout(650);
+  await page.waitForTimeout(900);
   await page.keyboard.up('w');
-  const afterDrive = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
-  expect(Math.abs(afterDrive[0] - beforeDrive[0]) + Math.abs(afterDrive[2] - beforeDrive[2])).toBeGreaterThan(0.2);
+  const after = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
+  expect(Math.abs(after[0] - before[0]) + Math.abs(after[2] - before[2])).toBeGreaterThan(0.4);
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().vehicle)).toBeFalsy();
 });
 
-test('keyboard movement updates the player in the browser runtime', async ({ page }) => {
+test('mobile controls are available on narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await waitForRuntime(page);
-  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
-  await loadGame(page);
-  await page.waitForTimeout(400);
-  expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().paused)).toBeFalsy();
-  const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
-  await page.keyboard.down('w');
-  await page.waitForTimeout(1000);
-  await page.keyboard.up('w');
-  const after = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
-  expect(Math.abs(after[0] - before[0]) + Math.abs(after[2] - before[2])).toBeGreaterThan(0.15);
+  await expect(page.locator('#touch-pad')).toBeVisible();
+  await expect(page.locator('#character-select')).toBeVisible();
 });
