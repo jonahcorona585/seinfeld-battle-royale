@@ -92,6 +92,27 @@ function addBuilding(x,z,w,d,h,material,kind='block') {
       }
     }
   }
+  // Masonry belt courses, window lintels and occasional fire escapes give each block a
+  // recognizable New York tenement silhouette without relying on external assets.
+  for(let floor=1;floor<h/4.5;floor+=2){
+    const band=makeBox('masonry-belt-course',[w+0.12,0.12,d+0.12],[x,floor*3.05+2.25,z],mats.stone,root);
+    band.receiveShadows=true;
+  }
+  if(kind!=='landmark' && Math.abs(Math.round(x+z))%3===0){
+    const escapeX=x+w*.22;
+    for(let floor=1;floor<=Math.min(4,Math.floor(h/4.2));floor++){
+      const y=floor*3.25;
+      makeBox('fire-escape-platform',[5.2,.16,1.35],[escapeX,y,z+d/2+.72],mats.dark,root);
+      for(const side of [-1,1]){
+        makeBox('fire-escape-rail',[.12,.95,1.35],[escapeX+side*2.5,y+.5,z+d/2+.72],mats.dark,root);
+        makeBox('fire-escape-rail-front',[5.1,.12,.12],[escapeX,y+.9,z+d/2+1.36],mats.dark,root);
+      }
+      if(floor>1){
+        const ladder=MeshBuilder.CreateCylinder('fire-escape-ladder',{height:3.1,diameter:.09,tessellation:8},scene);
+        ladder.position.set(escapeX+2.85,y-1.55,z+d/2+1.05);ladder.material=mats.dark;ladder.parent=root;
+      }
+    }
+  }
   for(let side=-1;side<=1;side+=2){
     makeBox('storefront-glass',[w*0.7,2.2,0.08],[x,1.55,z+side*(d/2+0.06)],mats.glass,root);
     makeBox('storefront-awning',[w+0.4,0.32,1.0],[x,3.0,z+side*(d/2+0.35)],kind==='landmark'?mats.red:mats.dark,root);
@@ -651,7 +672,7 @@ function updatePlayer(dt){
     state.yaw=v.root.rotation.y;
     const vehicleNext=v.root.position.add(new Vector3(Math.sin(v.root.rotation.y),0,Math.cos(v.root.rotation.y)).scale(state.vehicleSpeed*dt));
     if(!blockedAt(vehicleNext))v.root.position.copyFrom(vehicleNext);else state.vehicleSpeed=0;
-    player.root.position.copyFrom(v.root.position);player.root.rotation.y=v.root.rotation.y;
+    player.root.position.copyFrom(v.root.position);player.root.rotation.y=v.root.rotation.y+Math.PI;
     const target=player.root.position.add(new Vector3(0,1.8,0));
     const d=target.add(new Vector3(-Math.sin(state.yaw)*8,3,-Math.cos(state.yaw)*8));
     camera.fov=1.22+Math.abs(state.vehicleSpeed)*.004;
@@ -681,7 +702,7 @@ function updatePlayer(dt){
   if(next.y<=0){next.y=0;state.velocity.y=0;state.grounded=true;}
   if(blockedAt(new Vector3(next.x,next.y,next.z))){next.x=old.x;next.z=old.z;state.velocity.x=0;state.velocity.z=0;}
   player.root.position.copyFrom(next);
-  if(wish.lengthSquared()>.001){player.root.rotation.y=Math.atan2(wish.x,wish.z);state.walkTime+=dt*(sliding?13:sprint?12:8);}
+  if(wish.lengthSquared()>.001){player.root.rotation.y=Math.atan2(wish.x,wish.z)+Math.PI;state.walkTime+=dt*(sliding?13:sprint?12:8);}
   else state.walkTime+=dt*2;
   const moving=wish.lengthSquared()>.001;
   const targetFov=sliding?1.42:sprint?1.34:1.22;
@@ -722,7 +743,7 @@ function updateNpcs(dt){
     n.phase+=dt*.45;
     const dest=n.origin.add(new Vector3(Math.sin(n.phase)*2.2,0,Math.cos(n.phase*.7)*2.2));
     n.actor.root.position=Vector3.Lerp(n.actor.root.position,dest,Math.min(1,dt*.6));
-    n.actor.root.rotation.y=Math.atan2(Math.cos(n.phase)*1.2,Math.sin(n.phase*.7)*1.2);
+    n.actor.root.rotation.y=Math.atan2(Math.cos(n.phase)*1.2,Math.sin(n.phase*.7)*1.2)+Math.PI;
     n.actor.legs[0].rotation.x=Math.sin(n.phase*2)*.12;
     n.actor.legs[1].rotation.x=-Math.sin(n.phase*2)*.12;
   }
