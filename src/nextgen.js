@@ -131,7 +131,16 @@ for (const x of [-8.8, 8.8]) {
 const colliders = [];
 const assetGroups = {};
 async function loadAsset(key) {
-  const gltf = await loader.loadAsync(ASSETS[key]);
+  let timeoutId;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error('Timed out loading authored asset: ' + key)), 20000);
+  });
+  let gltf;
+  try {
+    gltf = await Promise.race([loader.loadAsync(ASSETS[key]), timeout]);
+  } finally {
+    clearTimeout(timeoutId);
+  }
   const root = gltf.scene;
   root.traverse(o => {
     if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
