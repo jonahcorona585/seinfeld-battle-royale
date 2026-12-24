@@ -36,4 +36,4 @@ This remains an early playable browser foundation, not a finished Fortnite-quali
 The goal is an original third-person sandbox inspired by the breadth of Fortnite's systems and presentation. It will not copy Fortnite's proprietary maps, assets, UI artwork, or protected content. No storm and no required objective remain intentional design constraints.
 
 
-Browser CI installs Chromium without system package updates to keep verification runs fast.
+Browser CI installs Chromium without system package updates and runs independent browser validation jobs.
