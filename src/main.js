@@ -1,0 +1,364 @@
+import { Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight, FreeCamera, MeshBuilder, StandardMaterial, PBRMaterial, ShadowGenerator, Animation, Ray, PointerEventTypes, SceneLoader, Texture } from '@babylonjs/core';
+import '@babylonjs/loaders';
+import './style.css';
+
+const canvas = document.getElementById('renderCanvas');
+const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, antialias: true });
+const scene = new Scene(engine);
+scene.clearColor = new Color4(0.49, 0.69, 0.82, 1);
+scene.collisionsEnabled = true;
+scene.gravity = new Vector3(0, -22, 0);
+scene.fogMode = Scene.FOGMODE_EXP2;
+scene.fogDensity = 0.0018;
+scene.fogColor = new Color3(0.49, 0.68, 0.79);
+
+const camera = new FreeCamera('follow-camera', new Vector3(0, 5, -9), scene);
+camera.minZ = 0.08;
+camera.fov = 0.92;
+camera.inputs.clear();
+const hemi = new HemisphericLight('sky-fill', new Vector3(0, 1, 0), scene);
+hemi.intensity = 0.72;
+hemi.groundColor = new Color3(0.28, 0.31, 0.35);
+const sun = new DirectionalLight('late-afternoon-sun', new Vector3(-0.45, -1, 0.35), scene);
+sun.position = new Vector3(90, 150, -70);
+sun.intensity = 2.0;
+const shadows = new ShadowGenerator(2048, sun);
+shadows.useBlurExponentialShadowMap = true;
+shadows.blurKernel = 24;
+shadows.bias = 0.0005;
+
+const mats = {};
+function mat(name, color, roughness=0.85, metallic=0) {
+  const m = new PBRMaterial(name, scene);
+  m.albedoColor = Color3.FromHexString(color);
+  m.roughness = roughness;
+  m.metallic = metallic;
+  mats[name] = m;
+  return m;
+}
+mat('asphalt','#303943'); mat('sidewalk','#b9b6aa'); mat('concrete','#a6a9a8');
+mat('brick','#9b6652'); mat('stone','#b3a18a'); mat('blueglass','#294a60',0.25,0.25);
+mat('glass','#497286',0.18,0.2); mat('yellow','#f2c65d',0.55); mat('white','#e8e4d9');
+mat('red','#b94e3e'); mat('green','#4f7865'); mat('dark','#202a35'); mat('skin','#d8ad8a');
+mat('navy','#344c70'); mat('denim','#344c70'); mat('black','#202329'); mat('wood','#76533d');
+mat('neon','#e5b95c',0.35,0.1);
+const makeBox = (name, size, pos, material, parent=null) => {
+  const mesh = MeshBuilder.CreateBox(name,{width:size[0],height:size[1],depth:size[2]},scene);
+  mesh.position.set(...pos); mesh.material=material; if(parent) mesh.parent=parent;
+  mesh.receiveShadows=true; return mesh;
+};
+const ground = MeshBuilder.CreateGround('city-ground',{width:560,height:560,subdivisions:2},scene);
+ground.position.y=-0.08; ground.material=mats.asphalt; ground.receiveShadows=true;
+const obstacles=[];
+
+function addBuilding(x,z,w,d,h,material,kind='block') {
+  const root=new BABYLON.TransformNode('building-root',scene);
+  const base=makeBox(kind,[w,h,d],[x,h/2,z],material,root);
+  base.checkCollisions=true;
+  obstacles.push({x,z,w,d,h});
+  const roof=makeBox('roofline',[w+0.5,0.45,d+0.5],[x,h+0.2,z],mats.concrete,root);
+  for(let floor=1;floor<h/3.1;floor++){
+    for(let col=0;col<Math.max(2,Math.floor(w/3.2));col++){
+      const wx=x-w/2+1.7+col*3.1;
+      for(const side of [-1,1]){
+        const wz=z+side*(d/2+0.025);
+        const win=makeBox('window',[1.35,1.55,0.07],[wx,floor*3.05+1.3,wz],mats.blueglass,root);
+        win.material=mats.glass;
+      }
+    }
+    for(let col=0;col<Math.max(2,Math.floor(d/3.2));col++){
+      const wz=z-d/2+1.7+col*3.1;
+      for(const side of [-1,1]){
+        makeBox('window-side',[0.07,1.55,1.35],[x+side*(w/2+0.025),floor*3.05+1.3,wz],mats.blueglass,root);
+      }
+    }
+  }
+  for(let side=-1;side<=1;side+=2){
+    makeBox('storefront-glass',[w*0.7,2.2,0.08],[x,1.55,z+side*(d/2+0.06)],mats.glass,root);
+    makeBox('storefront-awning',[w+0.4,0.32,1.0],[x,3.0,z+side*(d/2+0.35)],kind==='landmark'?mats.red:mats.dark,root);
+  }
+  return root;
+}
+
+function createCity(){
+  // Long avenues and cross streets form a walkable Manhattan-style grid.
+  for(let a=-220;a<=220;a+=55){
+    makeBox('avenue',[16,0.035,500],[a,0,0],mats.asphalt);
+    makeBox('cross-street',[500,0.035,16],[0,0,a],mats.asphalt);
+    for(let n=-230;n<=230;n+=13){
+      makeBox('lane-dash',[0.22,0.04,5.2],[a,0.03,n],mats.yellow);
+      makeBox('lane-dash',[5.2,0.04,0.22],[n,0.03,a],mats.yellow);
+    }
+  }
+  for(let bx=-3;bx<=3;bx++) for(let bz=-3;bz<=3;bz++){
+    const x=bx*55+27.5, z=bz*55+27.5;
+    makeBox('sidewalk-plaza',[36,0.22,36],[x,0.12,z],mats.sidewalk);
+    const h=18+((Math.abs(bx*7+bz*11)%5)*5);
+    const width=18+(Math.abs(bx+bz)%3)*3;
+    addBuilding(x,z,width,width,h,[mats.brick,mats.stone,mats.concrete,mats.dark][Math.abs(bx*3+bz*5)%4]);
+    // street trees, planters and street furniture
+    for(let t=0;t<3;t++){
+      const tx=x-13+t*13, tz=z+20;
+      const trunk=MeshBuilder.CreateCylinder('tree-trunk',{height:2.8,diameter:0.38},scene); trunk.position.set(tx,1.5,tz); trunk.material=mats.wood;
+      const crown=MeshBuilder.CreateSphere('tree-crown',{diameter:3.4,segments:8},scene); crown.position.set(tx,3.6,tz); crown.material=mats.green;
+      makeBox('planter',[2.5,0.6,2.5],[tx,0.45,tz],mats.concrete);
+    }
+  }
+  // Signature storefronts are intentionally prominent and easy to find.
+  const landmarks=[
+    {x:-27.5,z:-27.5,name:"MONK'S CAFE",color:mats.red},
+    {x:27.5,z:27.5,name:"JERRY'S APARTMENT",color:mats.navy},
+    {x:-82.5,z:82.5,name:"BODEGA",color:mats.green},
+    {x:82.5,z:-82.5,name:"PETERMAN'S",color:mats.dark}
+  ];
+  for(const p of landmarks){
+    const h=12,w=23,d=21;
+    addBuilding(p.x,p.z,w,d,h,mats.stone,'landmark');
+    const sign=makeBox('store-sign',[w-1,1.8,0.42],[p.x,7.5,p.z-d/2-0.4],p.color);
+    const board=MeshBuilder.CreatePlane('sign-face',{width:w-1,height:1.8},scene);
+    board.position.set(p.x,7.5,p.z-d/2-0.63); board.rotation.y=Math.PI;
+    const tex=new BABYLON.DynamicTexture('sign-text',{width:1024,height:128},scene,false);
+    tex.drawText(p.name,null,87,'bold 68px Arial','#fff','transparent',true);
+    const sm=new StandardMaterial('sign-material',scene); sm.diffuseTexture=tex; sm.emissiveColor=new Color3(0.8,0.8,0.8); sm.backFaceCulling=false;
+    board.material=sm;
+  }
+  // Traffic props create scale and a lived-in street scene.
+  for(let i=-5;i<=5;i++){
+    const x=i*39;
+    const car=makeBox('parked-cab',[2.4,1.25,5.2],[x,0.72,10],i%2?mats.yellow:mats.dark);
+    const roof=makeBox('car-roof',[2.1,0.7,2.7],[x,1.65,10],mats.dark);
+    for(const z of [7.9,12.1]) for(const side of [-1,1]){
+      const wheel=MeshBuilder.CreateCylinder('wheel',{diameter:0.72,height:0.24,tessellation:12},scene);
+      wheel.rotation.z=Math.PI/2; wheel.position.set(x+side*1.25,0.45,z); wheel.material=mats.dark;
+    }
+  }
+}
+createCity();
+
+// Detailed procedural humanoid rigs serve as temporary original characters until bespoke skinned assets are integrated.
+function createHumanoid(name, outfit, isPlayer=false){
+  const root=new BABYLON.TransformNode(name,scene);
+  const part=(n,size,pos,material)=>makeBox(n,size,pos,material,root);
+  const torso=MeshBuilder.CreateCapsule('jacket',{height:1.05,radius:0.34,tessellation:12},scene);
+  torso.position.y=1.42; torso.material=outfit; torso.parent=root; torso.receiveShadows=true;
+  const hips=part('waist',[0.58,0.28,0.34],[0,0.92,0],mats.dark);
+  const head=MeshBuilder.CreateSphere('head',{diameter:0.48,segments:16},scene); head.position.y=2.2; head.material=mats.skin; head.parent=root;
+  const hair=MeshBuilder.CreateSphere('hair',{diameter:0.51,segments:12},scene); hair.scaling.y=.45; hair.position.y=2.38; hair.material=mats.black; hair.parent=root;
+  const eyeMat=mats.dark;
+  for(const x of [-.105,.105]){const eye=MeshBuilder.CreateSphere('eye',{diameter:.045,segments:8},scene);eye.position.set(x,2.23,-.22);eye.material=eyeMat;eye.parent=root;}
+  const arms=[],legs=[];
+  for(const side of [-1,1]){
+    const armPivot=new BABYLON.TransformNode('arm-pivot',scene);armPivot.position.set(side*.42,1.76,0);armPivot.parent=root;
+    const arm=MeshBuilder.CreateCapsule('arm',{height:.82,radius:.13},scene);arm.position.y=-.34;arm.material=outfit;arm.parent=armPivot;arms.push(armPivot);
+    const hand=MeshBuilder.CreateSphere('hand',{diameter:.22,segments:8},scene);hand.position.y=-.72;hand.material=mats.skin;hand.parent=armPivot;
+    const legPivot=new BABYLON.TransformNode('leg-pivot',scene);legPivot.position.set(side*.19,.9,0);legPivot.parent=root;
+    const leg=MeshBuilder.CreateCapsule('trouser-leg',{height:.88,radius:.16},scene);leg.position.y=-.37;leg.material=isPlayer?mats.denim:mats.black;leg.parent=legPivot;legs.push(legPivot);
+    const shoe=MeshBuilder.CreateBox('shoe',{width:.31,height:.15,depth:.48},scene);shoe.position.set(0,-.78,-.08);shoe.material=mats.dark;shoe.parent=legPivot;
+  }
+  const weapon=makeBox('sidearm',[.13,.15,.48],[.43,1.14,-.28],mats.dark,root);
+  weapon.rotation.x=-.08;
+  return {root,arms,legs,torso,weapon};
+}
+const player=createHumanoid('player-avatar',mats.navy,true);
+player.root.position.set(0,0,0);
+player.root.getChildMeshes().forEach(m=>shadows.addShadowCaster(m));
+const npcs=[];
+const npcProfiles=[
+  ['Jerry',mats.navy],['George',mats.red],['Elaine',mats.green],['Kramer',mats.yellow],
+  ['Newman',mats.dark],['Puddy',mats.red],['Peterman',mats.navy],['Frank',mats.dark]
+];
+for(let i=0;i<npcProfiles.length;i++){
+  const [name,outfit]=npcProfiles[i];
+  const actor=createHumanoid(name,outfit,false);
+  const angle=i*Math.PI*2/npcProfiles.length;
+  actor.root.position.set(Math.cos(angle)*18,0,Math.sin(angle)*18);
+  actor.root.rotation.y=-angle;
+  actor.name=name;
+  npcs.push({actor,name,origin:actor.root.position.clone(),phase:i*1.7});
+}
+
+// Ambient signage, lamps and streetlights add silhouette and scale.
+for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
+  const pole=MeshBuilder.CreateCylinder('streetlight-pole',{height:6.4,diameter:.16},scene);pole.position.set(x+9,3.2,z+9);pole.material=mats.dark;
+  const arm=makeBox('streetlight-arm',[1.4,.12,.12],[x+9.6,6.2,z+9],mats.dark);
+  const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
+}
+
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null};
+const keys=new Set();
+const buildingPieces=[];
+let ghost=null;
+const toast=document.getElementById('toast');
+function notify(message){toast.textContent=message;toast.classList.add('show');state.toastTimer=2.2;}
+function updateHUD(){
+  document.getElementById('health-value').textContent=Math.round(state.health);
+  document.getElementById('health-fill').style.width=state.health+'%';
+  document.getElementById('shield-value').textContent=state.shield;
+  document.getElementById('shield-fill').style.width=(state.shield/100*100)+'%';
+  document.getElementById('ammo-count').textContent=state.ammo;
+  document.getElementById('weapon-name').textContent=state.weapon;
+  document.querySelectorAll('.hot-slot').forEach(b=>b.classList.toggle('active',Number(b.dataset.slot)===state.slot));
+}
+function enterGame(){
+  state.active=true;state.paused=false;
+  document.getElementById('title-screen').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('pause-menu').classList.add('hidden');
+  canvas.requestPointerLock?.();
+  notify('WELCOME TO NEW YORK. TAKE YOUR TIME.');
+}
+document.getElementById('play-button').addEventListener('click',enterGame);
+function pauseGame(){state.paused=true;document.getElementById('pause-menu').classList.remove('hidden');document.exitPointerLock?.();}
+function resumeGame(){state.paused=false;document.getElementById('pause-menu').classList.add('hidden');canvas.requestPointerLock?.();}
+document.getElementById('resume-button').addEventListener('click',resumeGame);
+document.getElementById('restart-button').addEventListener('click',()=>{player.root.position.set(0,0,0);state.health=100;state.shield=50;state.ammo=12;state.reserve=48;state.velocity.set(0,0,0);updateHUD();resumeGame();notify('SESSION RESET');});
+document.getElementById('settings-button').addEventListener('click',()=>{document.getElementById('settings-menu').classList.remove('hidden');document.exitPointerLock?.();});
+document.getElementById('close-settings').addEventListener('click',()=>{document.getElementById('settings-menu').classList.add('hidden');if(state.active&&!state.paused)canvas.requestPointerLock?.();});
+document.getElementById('sensitivity').addEventListener('input',e=>state.sensitivity=Number(e.target.value));
+document.getElementById('quality').addEventListener('change',e=>{engine.setHardwareScalingLevel(e.target.value==='high'?1:e.target.value==='medium'?1.35:1.8);});
+document.addEventListener('pointerlockchange',()=>{if(state.active&&!state.paused&&document.pointerLockElement!==canvas){state.paused=true;document.getElementById('pause-menu').classList.remove('hidden');}});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas||!state.active||state.paused)return;state.yaw+=e.movementX*.0022*state.sensitivity;state.pitch=Math.max(-.15,Math.min(.62,state.pitch+e.movementY*.0018*state.sensitivity));});
+window.addEventListener('keydown',e=>{
+  keys.add(e.code);
+  if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+  if(e.code==='Escape'&&state.active&&!state.paused){pauseGame();return;}
+  if(e.code==='KeyQ'&&state.active){toggleBuild();return;}
+  if(e.code==='KeyR'&&state.active){if(state.buildMode)state.buildRotation+=Math.PI/2;else reload();return;}
+  if(e.code==='KeyE'&&state.active)interact();
+  if(/^Digit[1-5]$/.test(e.code)){selectSlot(Number(e.code.slice(-1)));}
+});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{
+  if(!state.active||state.paused||document.pointerLockElement!==canvas)return;
+  if(e.button===0){if(state.buildMode)placeBuild();else fireWeapon();}
+  if(e.button===2&&state.buildMode)state.buildRotation+=Math.PI/2;
+});
+document.querySelectorAll('.hot-slot').forEach(b=>b.addEventListener('click',()=>selectSlot(Number(b.dataset.slot))));
+function selectSlot(slot){
+  state.slot=slot;
+  const items={1:['CITY PISTOL',12],2:['TACTICAL SHOTGUN',6],3:['BUILD: WALL',0],4:['BUILD: RAMP',0],5:['MED KIT',0]};
+  state.weapon=items[slot][0];updateHUD();
+}
+function reload(){if(state.ammo===12||state.reserve<=0){notify('NO AMMO TO RELOAD');return;}const n=Math.min(12-state.ammo,state.reserve);state.ammo+=n;state.reserve-=n;updateHUD();notify('RELOADED');}
+function fireWeapon(){
+  if(state.buildMode||performance.now()-state.lastShot<220)return;
+  if(state.ammo<=0){notify('OUT OF AMMO · PRESS R');return;}
+  state.lastShot=performance.now();state.ammo--;updateHUD();
+  const ray=camera.getForwardRay(90);
+  const hit=scene.pickWithRay(ray,m=>m.name==='head'||m.name==='jacket'||m.name==='trouser-leg'||m.name==='building-root');
+  // Soft muzzle flash and a short-lived tracer are feedback only; no combat objective is imposed.
+  const flash=MeshBuilder.CreateSphere('muzzle-flash',{diameter:.19,segments:6},scene);
+  flash.position.copyFrom(player.root.position.add(new Vector3(0,1.45,0)).add(camera.getForwardRay(1.2).direction));
+  const fm=new StandardMaterial('flash-mat',scene);fm.emissiveColor=new Color3(1,.68,.2);flash.material=fm;
+  setTimeout(()=>flash.dispose(),65);
+  if(hit?.hit&&hit.pickedMesh){notify('TARGET HIT');}
+}
+function toggleBuild(){
+  state.buildMode=!state.buildMode;
+  document.getElementById('build-label').classList.toggle('hidden',!state.buildMode);
+  if(state.buildMode){selectSlot(3);notify('BUILD MODE · PLACE A PIECE');}
+  else{if(ghost){ghost.dispose();ghost=null;}notify('BUILD MODE OFF');}
+}
+function createBuildGhost(){
+  if(ghost)ghost.dispose();
+  ghost=MeshBuilder.CreateBox('build-preview',{width:5,height:3.2,depth:.25},scene);
+  const gm=new StandardMaterial('ghost-material',scene);gm.diffuseColor=new Color3(.25,.75,1);gm.alpha=.38;gm.emissiveColor=new Color3(.08,.3,.5);ghost.material=gm;
+}
+function placeBuild(){
+  if(!ghost)return;
+  const piece=MeshBuilder.CreateBox('placed-build',{width:5,height:3.2,depth:.3},scene);
+  piece.position.copyFrom(ghost.position);piece.rotation.y=ghost.rotation.y;
+  const pm=new PBRMaterial('placed-material',scene);pm.albedoColor=new Color3(.53,.66,.72);pm.roughness=.6;piece.material=pm;piece.checkCollisions=true;piece.receiveShadows=true;
+  buildingPieces.push(piece);if(buildingPieces.length>35)buildingPieces.shift().dispose();
+  notify('STRUCTURE PLACED');
+}
+function interact(){
+  if(state.nearby){notify('YOU SAY HELLO TO '+state.nearby.toUpperCase()+'.');return;}
+  const p=player.root.position;
+  const landmark=[["MONK'S CAFE",-27.5,-27.5],["JERRY'S APARTMENT",27.5,27.5],["BODEGA",-82.5,82.5],["PETERMAN'S",82.5,-82.5]].sort((a,b)=>Math.hypot(p.x-a[1],p.z-a[2])-Math.hypot(p.x-b[1],p.z-b[2]))[0];
+  if(Math.hypot(p.x-landmark[1],p.z-landmark[2])<17)notify('EXPLORE '+landmark[0]+' · INTERIORS COMING IN THE NEXT WORLD PASS');
+  else notify('NOTHING TO INTERACT WITH HERE YET');
+}
+function updateBuildGhost(){
+  if(!state.buildMode)return;
+  if(!ghost)createBuildGhost();
+  const forward=new Vector3(Math.sin(state.yaw),0,Math.cos(state.yaw));
+  const pos=player.root.position.add(forward.scale(6));
+  ghost.position.set(Math.round(pos.x/2)*2,1.65,Math.round(pos.z/2)*2);
+  ghost.rotation.y=state.buildRotation;
+}
+function blockedAt(pos){
+  for(const b of obstacles){if(Math.abs(pos.x-b.x)<b.w/2+.65&&Math.abs(pos.z-b.z)<b.d/2+.65&&pos.y<b.h+.2)return true;}
+  return false;
+}
+function updatePlayer(dt){
+  if(!state.active||state.paused)return;
+  const forward=new Vector3(Math.sin(state.yaw),0,Math.cos(state.yaw));
+  const right=new Vector3(forward.z,0,-forward.x);
+  let wish=Vector3.Zero();
+  if(keys.has('KeyW'))wish.addInPlace(forward);
+  if(keys.has('KeyS'))wish.subtractInPlace(forward);
+  if(keys.has('KeyD'))wish.addInPlace(right);
+  if(keys.has('KeyA'))wish.subtractInPlace(right);
+  if(wish.lengthSquared()>0)wish.normalize();
+  const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight');
+  const sliding=(keys.has('ControlLeft')||keys.has('ControlRight'))&&sprint;
+  const speed=sliding?12.5:sprint?9.7:6.2;
+  const accel=state.grounded?34:12;
+  state.velocity.x+=(wish.x*speed-state.velocity.x)*Math.min(1,accel*dt);
+  state.velocity.z+=(wish.z*speed-state.velocity.z)*Math.min(1,accel*dt);
+  if(keys.has('Space')&&state.grounded){state.velocity.y=8.5;state.grounded=false;}
+  state.velocity.y-=22*dt;
+  const old=player.root.position.clone();
+  const next=old.add(state.velocity.scale(dt));
+  if(next.y<=0){next.y=0;state.velocity.y=0;state.grounded=true;}
+  if(blockedAt(new Vector3(next.x,next.y,next.z))){next.x=old.x;next.z=old.z;state.velocity.x=0;state.velocity.z=0;}
+  player.root.position.copyFrom(next);
+  if(wish.lengthSquared()>.001){player.root.rotation.y=Math.atan2(wish.x,wish.z);state.walkTime+=dt*(sliding?13:sprint?12:8);}
+  else state.walkTime+=dt*2;
+  const moving=wish.lengthSquared()>.001;
+  player.legs[0].rotation.x=moving?Math.sin(state.walkTime)*.62:0;
+  player.legs[1].rotation.x=moving?-Math.sin(state.walkTime)*.62:0;
+  player.arms[0].rotation.x=moving?-Math.sin(state.walkTime)*.35:-.08;
+  player.arms[1].rotation.x=moving?Math.sin(state.walkTime)*.35:-.08;
+  if(sliding){player.root.scaling.y=.72;}else{player.root.scaling.y=1;}
+  // Camera follows over the right shoulder with damped orbit and collision-safe distance.
+  const target=player.root.position.add(new Vector3(0,sliding?1.15:1.65,0));
+  const distance=sliding?7.2:7.8;
+  const horiz=Math.cos(state.pitch)*distance;
+  const desired=target.add(new Vector3(-Math.sin(state.yaw)*horiz,Math.sin(state.pitch)*distance+1.1,-Math.cos(state.yaw)*horiz));
+  camera.position=Vector3.Lerp(camera.position,desired,1-Math.pow(.0008,dt));
+  camera.setTarget(target.add(new Vector3(Math.sin(state.yaw)*2.2,0,Math.cos(state.yaw)*2.2)));
+  updateBuildGhost();
+  let closest=null,dist=3.8;
+  for(const n of npcs){const d=Vector3.Distance(player.root.position,n.actor.root.position);if(d<dist){dist=d;closest=n.name;}}
+  state.nearby=closest;
+  document.getElementById('interaction-prompt').classList.toggle('hidden',!closest);
+  if(closest)document.getElementById('interaction-prompt').textContent='E  ·  TALK TO '+closest.toUpperCase();
+  const sectorX=Math.round(player.root.position.x/55),sectorZ=Math.round(player.root.position.z/55);
+  document.getElementById('location-label').textContent=Math.abs(sectorX)+Math.abs(sectorZ)<1?'MIDTOWN':Math.abs(sectorX)>2?'UPTOWN / DOWNTOWN':'MANHATTAN';
+  document.getElementById('clock-label').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+function updateNpcs(dt){
+  if(!state.active||state.paused)return;
+  for(const n of npcs){
+    n.phase+=dt*.45;
+    const dest=n.origin.add(new Vector3(Math.sin(n.phase)*2.2,0,Math.cos(n.phase*.7)*2.2));
+    n.actor.root.position=Vector3.Lerp(n.actor.root.position,dest,Math.min(1,dt*.6));
+    n.actor.root.rotation.y=Math.atan2(Math.cos(n.phase)*1.2,Math.sin(n.phase*.7)*1.2);
+    n.actor.legs[0].rotation.x=Math.sin(n.phase*2)*.12;
+    n.actor.legs[1].rotation.x=-Math.sin(n.phase*2)*.12;
+  }
+}
+let last=performance.now();
+engine.runRenderLoop(()=>{
+  const now=performance.now(),dt=Math.min(.04,(now-last)/1000);last=now;
+  updatePlayer(dt);updateNpcs(dt);
+  if(state.toastTimer>0){state.toastTimer-=dt;if(state.toastTimer<=0)toast.classList.remove('show');}
+  scene.render();
+});
+window.addEventListener('resize',()=>engine.resize());
+document.getElementById('loading-screen').style.opacity='0';
+setTimeout(()=>document.getElementById('loading-screen').remove(),750);
+updateHUD();
