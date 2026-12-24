@@ -579,7 +579,7 @@ function updatePlayer(dt){
   if(wish.lengthSquared()>.001){player.root.rotation.y=Math.atan2(wish.x,wish.z);state.walkTime+=dt*(sliding?13:sprint?12:8);}
   else state.walkTime+=dt*2;
   const moving=wish.lengthSquared()>.001;
-  if(moving&&state.grounded){state.stepTimer-=dt;if(state.stepTimer<=0){playSfx('step');state.stepTimer=sprint?.29:.42;}}
+  if(moving&&state.grounded){state.stepTimer-=dt;if(state.stepTimer<=0){playSfx('step');state.stepTimer=sprint ? 0.29 : 0.42;}}
   player.legs[0].rotation.x=moving?Math.sin(state.walkTime)*.62:0;
   player.legs[1].rotation.x=moving?-Math.sin(state.walkTime)*.62:0;
   player.arms[0].rotation.x=moving?-Math.sin(state.walkTime)*.35:-.08;
