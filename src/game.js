@@ -1,0 +1,589 @@
+import { Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight, FreeCamera, MeshBuilder, StandardMaterial, ShadowGenerator, TransformNode, DynamicTexture } from '@babylonjs/core';
+
+const canvas = document.getElementById('renderCanvas');
+const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, antialias: true });
+const scene = new Scene(engine);
+scene.clearColor = new Color4(0.49, 0.69, 0.82, 1);
+scene.collisionsEnabled = true;
+scene.gravity = new Vector3(0, -22, 0);
+scene.fogMode = Scene.FOGMODE_EXP2;
+scene.fogDensity = 0.0018;
+scene.fogColor = new Color3(0.49, 0.68, 0.79);
+
+const camera = new FreeCamera('follow-camera', new Vector3(0, 5, -9), scene);
+camera.minZ = 0.08;
+camera.fov = 0.92;
+camera.inputs.clear();
+const hemi = new HemisphericLight('sky-fill', new Vector3(0, 1, 0), scene);
+hemi.intensity = 0.72;
+hemi.groundColor = new Color3(0.28, 0.31, 0.35);
+const sun = new DirectionalLight('late-afternoon-sun', new Vector3(-0.45, -1, 0.35), scene);
+sun.position = new Vector3(90, 150, -70);
+sun.intensity = 2.0;
+const shadows = new ShadowGenerator(2048, sun);
+shadows.useBlurExponentialShadowMap = true;
+shadows.blurKernel = 24;
+shadows.bias = 0.0005;
+
+const mats = {};
+function mat(name, color, roughness=0.85, metallic=0) {
+  const m = new StandardMaterial(name, scene);
+  m.diffuseColor = Color3.FromHexString(color);
+  m.specularColor = new Color3(metallic ? 0.32 : 0.12, metallic ? 0.32 : 0.12, metallic ? 0.32 : 0.12);
+  m.specularPower = Math.max(8, (1 - roughness) * 128);
+  mats[name] = m;
+  return m;
+}
+mat('asphalt','#303943'); mat('sidewalk','#b9b6aa'); mat('concrete','#a6a9a8');
+mat('brick','#9b6652'); mat('stone','#b3a18a'); mat('blueglass','#294a60',0.25,0.25);
+mat('glass','#497286',0.18,0.2); mat('yellow','#f2c65d',0.55); mat('white','#e8e4d9');
+mat('red','#b94e3e'); mat('green','#4f7865'); mat('dark','#202a35'); mat('skin','#d8ad8a');
+mat('navy','#344c70'); mat('denim','#344c70'); mat('black','#202329'); mat('wood','#76533d');
+mat('neon','#e5b95c',0.35,0.1);
+const makeBox = (name, size, pos, material, parent=null) => {
+  const mesh = MeshBuilder.CreateBox(name,{width:size[0],height:size[1],depth:size[2]},scene);
+  mesh.position.set(...pos); mesh.material=material; if(parent) mesh.parent=parent;
+  mesh.receiveShadows=true; return mesh;
+};
+const ground = MeshBuilder.CreateGround('city-ground',{width:560,height:560,subdivisions:2},scene);
+ground.position.y=-0.08; ground.material=mats.asphalt; ground.receiveShadows=true;
+const obstacles=[];
+const vehicles=[];
+const lootItems=[];
+
+function addBuilding(x,z,w,d,h,material,kind='block') {
+  const root=new TransformNode('building-root',scene);
+  const base=makeBox(kind,[w,h,d],[x,h/2,z],material,root);
+  base.checkCollisions=true;
+  obstacles.push({x,z,w,d,h});
+  const roof=makeBox('roofline',[w+0.5,0.45,d+0.5],[x,h+0.2,z],mats.concrete,root);
+  for(let floor=1;floor<h/3.1;floor++){
+    for(let col=0;col<Math.max(2,Math.floor(w/3.2));col++){
+      const wx=x-w/2+1.7+col*3.1;
+      for(const side of [-1,1]){
+        const wz=z+side*(d/2+0.025);
+        const win=makeBox('window',[1.35,1.55,0.07],[wx,floor*3.05+1.3,wz],mats.blueglass,root);
+        win.material=mats.glass;
+      }
+    }
+    for(let col=0;col<Math.max(2,Math.floor(d/3.2));col++){
+      const wz=z-d/2+1.7+col*3.1;
+      for(const side of [-1,1]){
+        makeBox('window-side',[0.07,1.55,1.35],[x+side*(w/2+0.025),floor*3.05+1.3,wz],mats.blueglass,root);
+      }
+    }
+  }
+  for(let side=-1;side<=1;side+=2){
+    makeBox('storefront-glass',[w*0.7,2.2,0.08],[x,1.55,z+side*(d/2+0.06)],mats.glass,root);
+    makeBox('storefront-awning',[w+0.4,0.32,1.0],[x,3.0,z+side*(d/2+0.35)],kind==='landmark'?mats.red:mats.dark,root);
+  }
+  return root;
+}
+
+function createCity(){
+  // Long avenues and cross streets form a walkable Manhattan-style grid.
+  for(let a=-220;a<=220;a+=55){
+    makeBox('avenue',[16,0.035,500],[a,0,0],mats.asphalt);
+    makeBox('cross-street',[500,0.035,16],[0,0,a],mats.asphalt);
+    for(let n=-230;n<=230;n+=13){
+      makeBox('lane-dash',[0.22,0.04,5.2],[a,0.03,n],mats.yellow);
+      makeBox('lane-dash',[5.2,0.04,0.22],[n,0.03,a],mats.yellow);
+    }
+  }
+  for(let bx=-3;bx<=3;bx++) for(let bz=-3;bz<=3;bz++){
+    const x=bx*55+27.5, z=bz*55+27.5;
+    makeBox('sidewalk-plaza',[36,0.22,36],[x,0.12,z],mats.sidewalk);
+    const h=18+((Math.abs(bx*7+bz*11)%5)*5);
+    const width=18+(Math.abs(bx+bz)%3)*3;
+    addBuilding(x,z,width,width,h,[mats.brick,mats.stone,mats.concrete,mats.dark][Math.abs(bx*3+bz*5)%4]);
+    // street trees, planters and street furniture
+    for(let t=0;t<3;t++){
+      const tx=x-13+t*13, tz=z+20;
+      const trunk=MeshBuilder.CreateCylinder('tree-trunk',{height:2.8,diameter:0.38},scene); trunk.position.set(tx,1.5,tz); trunk.material=mats.wood;
+      const crown=MeshBuilder.CreateSphere('tree-crown',{diameter:3.4,segments:8},scene); crown.position.set(tx,3.6,tz); crown.material=mats.green;
+      makeBox('planter',[2.5,0.6,2.5],[tx,0.45,tz],mats.concrete);
+    }
+  }
+  // Signature storefronts are intentionally prominent and easy to find.
+  const landmarks=[
+    {x:-27.5,z:-27.5,name:"MONK'S CAFE",color:mats.red},
+    {x:27.5,z:27.5,name:"JERRY'S APARTMENT",color:mats.navy},
+    {x:-82.5,z:82.5,name:"BODEGA",color:mats.green},
+    {x:82.5,z:-82.5,name:"PETERMAN'S",color:mats.dark}
+  ];
+  for(const p of landmarks){
+    const h=12,w=23,d=21;
+    addBuilding(p.x,p.z,w,d,h,mats.stone,'landmark');
+    const sign=makeBox('store-sign',[w-1,1.8,0.42],[p.x,7.5,p.z-d/2-0.4],p.color);
+    const board=MeshBuilder.CreatePlane('sign-face',{width:w-1,height:1.8},scene);
+    board.position.set(p.x,7.5,p.z-d/2-0.63); board.rotation.y=Math.PI;
+    const tex=new DynamicTexture('sign-text',{width:1024,height:128},scene,false);
+    tex.drawText(p.name,null,87,'bold 68px Arial','#fff','transparent',true);
+    const sm=new StandardMaterial('sign-material',scene); sm.diffuseTexture=tex; sm.emissiveColor=new Color3(0.8,0.8,0.8); sm.backFaceCulling=false;
+    board.material=sm;
+  }
+  // Traffic props create scale and a lived-in street scene.
+  for(let i=-5;i<=5;i++){
+    const x=i*39,root=new TransformNode('yellow-city-taxi',scene);root.position.set(x,0,10);
+    makeBox('taxi-body',[2.4,1.25,5.2],[0,.72,0],i%2?mats.yellow:mats.dark,root);
+    makeBox('taxi-roof',[2.1,.7,2.7],[0,1.65,0],mats.dark,root);
+    makeBox('taxi-windshield',[2,.62,.08],[0,1.75,-1.38],mats.glass,root);
+    makeBox('taxi-rear-window',[2,.62,.08],[0,1.75,1.38],mats.glass,root);
+    makeBox('taxi-sign',[.7,.25,.42],[0,2.12,0],mats.yellow,root);
+    for(const z of [-1.85,1.85])for(const side of [-1,1]){
+      const wheel=MeshBuilder.CreateCylinder('taxi-wheel',{diameter:.72,height:.24,tessellation:12},scene);
+      wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.25,.45,z);wheel.material=mats.dark;wheel.parent=root;
+    }
+    vehicles.push({root,speed:0});
+  }
+}
+createCity();
+
+function buildRoom(name,cx,cz,style){
+  const floorMat=style==='cafe'?mats.wood:mats.concrete;
+  makeBox(name+'-floor',[17,.35,15],[cx,-.08,cz],floorMat);
+  makeBox(name+'-back-wall',[17,7.5,.35],[cx,3.95,cz-7.5],mats.stone);
+  makeBox(name+'-left-wall',[.35,7.5,15],[cx-8.5,3.95,cz],mats.stone);
+  makeBox(name+'-right-wall',[.35,7.5,15],[cx+8.5,3.95,cz],mats.stone);
+  makeBox(name+'-front-left',[6,7.5,.35],[cx-5.5,3.95,cz+7.5],mats.stone);
+  makeBox(name+'-front-right',[6,7.5,.35],[cx+5.5,3.95,cz+7.5],mats.stone);
+  obstacles.push({x:cx,z:cz-7.5,w:17,d:.35,h:7.5},{x:cx-8.5,z:cz,w:.35,d:15,h:7.5},{x:cx+8.5,z:cz,w:.35,d:15,h:7.5},{x:cx-5.5,z:cz+7.5,w:6,d:.35,h:7.5},{x:cx+5.5,z:cz+7.5,w:6,d:.35,h:7.5});
+  makeBox(name+'-ceiling',[17,.25,15],[cx,7.8,cz],mats.dark);
+  if(style==='cafe'){
+    makeBox('cafe-counter',[8,1.15,1.25],[cx,1.0,cz-5.2],mats.wood);
+    makeBox('cafe-counter-top',[8.2,.16,1.4],[cx,1.65,cz-5.2],mats.white);
+    for(let i=-2;i<=2;i++){
+      const tableX=cx+i*3.1;
+      makeBox('cafe-table',[2.1,.18,1.6],[tableX,1.45,cz+1.3],mats.wood);
+      for(const side of [-1,1]) makeBox('cafe-seat',[.55,.65,.55],[tableX+side*1.25,.55,cz+1.3],mats.red);
+    }
+    for(let i=0;i<5;i++){
+      const stool=MeshBuilder.CreateCylinder('counter-stool',{height:.75,diameter:.5},scene);
+      stool.position.set(cx-3.3+i*1.65,.55,cz-3.9);stool.material=mats.dark;
+    }
+    makeBox('cafe-menu-board',[5,1.6,.18],[cx,5.6,cz-7.25],mats.dark);
+    makeBox('cafe-booth',[6,1.15,1.2],[cx-4,.75,cz+5.3],mats.red);
+  }else{
+    makeBox('apartment-rug',[8,.05,5],[cx, .4,cz+1],mats.red);
+    makeBox('apartment-sofa',[5,1.25,1.5],[cx-3,.95,cz+3],mats.navy);
+    makeBox('apartment-sofa-back',[5,1.3,.35],[cx-3,1.5,cz+3.55],mats.navy);
+    makeBox('apartment-coffee-table',[3,.3,1.6],[cx,1.05,cz+1],mats.wood);
+    makeBox('apartment-tv',[3,1.8,.25],[cx+6,2.0,cz-4.8],mats.dark);
+    makeBox('apartment-tv-stand',[4,.7,1],[cx+6,.65,cz-4.8],mats.wood);
+    makeBox('apartment-kitchen',[5,1.2,1.2],[cx-4,1.0,cz-5.4],mats.white);
+    makeBox('apartment-kitchen-top',[5,.16,1.3],[cx-4,1.68,cz-5.4],mats.dark);
+    makeBox('apartment-window',[5,2.8,.12],[cx+2,4.2,cz-7.25],mats.glass);
+    makeBox('apartment-desk',[2.8,.18,1.4],[cx+5,1.5,cz+4.5],mats.wood);
+    makeBox('apartment-chair',[.8,1.1,.8],[cx+5,.95,cz+5.7],mats.dark);
+  }
+  const sign=MeshBuilder.CreatePlane(name+'-room-label',{width:6,height:1},scene);
+  sign.position.set(cx,6.6,cz+7.28);
+  const texture=new DynamicTexture(name+'-room-label-text',{width:512,height:96},scene,false);
+  texture.drawText(style==='cafe'?"MONK'S CAFE":"JERRY'S APARTMENT",null,67,'bold 48px Arial','#fff','#273849',true);
+  const labelMat=new StandardMaterial(name+'-label-material',scene);
+  labelMat.diffuseTexture=texture;labelMat.emissiveColor=new Color3(.5,.5,.5);labelMat.backFaceCulling=false;sign.material=labelMat;
+}
+buildRoom('monks-interior',235,235,'cafe');
+buildRoom('apartment-interior',235,190,'apartment');
+
+
+// Detailed procedural humanoid rigs serve as temporary original characters until bespoke skinned assets are integrated.
+function createHumanoid(name, outfit, isPlayer=false){
+  const root=new TransformNode(name,scene);
+  const part=(n,size,pos,material)=>makeBox(n,size,pos,material,root);
+  const torso=MeshBuilder.CreateCapsule('jacket',{height:1.05,radius:0.34,tessellation:12},scene);
+  torso.position.y=1.42; torso.material=outfit; torso.parent=root; torso.receiveShadows=true;
+  const hips=part('waist',[0.58,0.28,0.34],[0,0.92,0],mats.dark);
+  const head=MeshBuilder.CreateSphere('head',{diameter:0.48,segments:16},scene); head.position.y=2.2; head.material=mats.skin; head.parent=root;
+  const hair=MeshBuilder.CreateSphere('hair',{diameter:0.51,segments:12},scene);
+  hair.scaling.y=name==='Kramer'?.72:name==='Elaine'?.58:.45;
+  hair.position.y=name==='Kramer'?2.48:2.38;
+  hair.material=name==='Newman'?mats.dark:mats.black;hair.parent=root;
+  const eyeMat=mats.dark;
+  for(const x of [-.105,.105]){
+    const eye=MeshBuilder.CreateSphere('eye',{diameter:.045,segments:8},scene);eye.position.set(x,2.23,-.22);eye.material=eyeMat;eye.parent=root;
+    if(['George','Jerry','Kramer'].includes(name)){
+      const frame=MeshBuilder.CreateTorus('eyewear-frame',{diameter:.16,thickness:.018,tessellation:16},scene);
+      frame.position.set(x,2.23,-.235);frame.material=mats.dark;frame.parent=root;
+    }
+  }
+  const nose=MeshBuilder.CreateSphere('nose',{diameter:.09,segments:8},scene);nose.scaling.set(.7,.8,1.15);nose.position.set(0,2.14,-.25);nose.material=mats.skin;nose.parent=root;
+  const mouth=part('mouth',[.13,.025,.025],[0,2.06,-.245],mats.red);
+  if(name==='Kramer'){
+    for(const side of [-1,1]){const curl=MeshBuilder.CreateSphere('wild-hair',{diameter:.28,segments:8},scene);curl.position.set(side*.23,2.3,.02);curl.material=mats.black;curl.parent=root;}
+  }else if(name==='Elaine'){
+    for(const side of [-1,1]){const lock=MeshBuilder.CreateCapsule('long-hair-lock',{height:.78,radius:.12},scene);lock.position.set(side*.24,1.94,.02);lock.material=mats.black;lock.parent=root;}
+  }else if(name==='George'){
+    for(const side of [-1,1]){const sideHair=MeshBuilder.CreateSphere('side-hair',{diameter:.23,segments:8},scene);sideHair.scaling.set(.8,1.2,1);sideHair.position.set(side*.22,2.24,.02);sideHair.material=mats.black;sideHair.parent=root;}
+  }else if(name==='Frank'){
+    hair.scaling.y=.18;hair.position.y=2.3;
+  }else if(name==='Peterman'){
+    hair.scaling.set(1.05,.38,.92);hair.position.y=2.4;
+  }
+  if(name==='George'){root.scaling.set(1.08,.96,1.08);}
+  if(name==='Kramer'){root.scaling.set(.92,1.12,.92);}
+  if(name==='Newman'){root.scaling.set(1.13,1.02,1.08);}
+  if(name==='Peterman'){root.scaling.set(1.02,1.1,1.0);}
+  const arms=[],legs=[];
+  for(const side of [-1,1]){
+    const armPivot=new TransformNode('arm-pivot',scene);armPivot.position.set(side*.42,1.76,0);armPivot.parent=root;
+    const arm=MeshBuilder.CreateCapsule('arm',{height:.82,radius:.13},scene);arm.position.y=-.34;arm.material=outfit;arm.parent=armPivot;arms.push(armPivot);
+    const hand=MeshBuilder.CreateSphere('hand',{diameter:.22,segments:8},scene);hand.position.y=-.72;hand.material=mats.skin;hand.parent=armPivot;
+    const legPivot=new TransformNode('leg-pivot',scene);legPivot.position.set(side*.19,.9,0);legPivot.parent=root;
+    const leg=MeshBuilder.CreateCapsule('trouser-leg',{height:.88,radius:.16},scene);leg.position.y=-.37;leg.material=isPlayer?mats.denim:mats.black;leg.parent=legPivot;legs.push(legPivot);
+    const shoe=MeshBuilder.CreateBox('shoe',{width:.31,height:.15,depth:.48},scene);shoe.position.set(0,-.78,-.08);shoe.material=mats.dark;shoe.parent=legPivot;
+  }
+  const weapon=makeBox('sidearm',[.13,.15,.48],[.43,1.14,-.28],mats.dark,root);
+  weapon.rotation.x=-.08;
+  return {root,arms,legs,torso,weapon};
+}
+const player=createHumanoid('player-avatar',mats.navy,true);
+player.root.position.set(0,0,0);
+player.root.getChildMeshes().forEach(m=>shadows.addShadowCaster(m));
+const npcs=[];
+function spawnLoot(){
+  const drops=[[-12,18,'ammo'],[15,-16,'medkit'],[-68,-12,'materials'],[72,18,'ammo'],[-122,78,'medkit'],[128,-118,'materials'],[15,82,'ammo'],[-175,-38,'materials'],[178,72,'medkit'],[-18,-125,'ammo'],[118,145,'materials'],[-138,-142,'medkit']];
+  for(const [x,z,type] of drops){
+    const color=type==='ammo'?new Color3(.95,.7,.2):type==='medkit'?new Color3(.25,.85,.55):new Color3(.25,.65,.95);
+    const mesh=MeshBuilder.CreateBox('loot-'+type,{width:.8,height:.8,depth:.8},scene);
+    mesh.position.set(x,.8,z);const material=new StandardMaterial('loot-glow-'+type,scene);material.diffuseColor=color;material.emissiveColor=color.scale(.55);mesh.material=material;
+    const ring=MeshBuilder.CreateTorus('loot-ring',{diameter:1.3,thickness:.08,tessellation:16},scene);ring.position.set(x,.25,z);ring.material=material;
+    lootItems.push({mesh,ring,type,phase:Math.random()*Math.PI*2});
+  }
+}
+const npcProfiles=[
+  ['Jerry',mats.navy],['George',mats.red],['Elaine',mats.green],['Kramer',mats.yellow],
+  ['Newman',mats.dark],['Puddy',mats.red],['Peterman',mats.navy],['Frank',mats.dark]
+];
+for(let i=0;i<npcProfiles.length;i++){
+  const [name,outfit]=npcProfiles[i];
+  const actor=createHumanoid(name,outfit,false);
+  const angle=i*Math.PI*2/npcProfiles.length;
+  actor.root.position.set(Math.cos(angle)*18,0,Math.sin(angle)*18);
+  actor.root.rotation.y=-angle;
+  actor.name=name;
+  npcs.push({actor,name,origin:actor.root.position.clone(),phase:i*1.7});
+}
+spawnLoot();
+
+// Ambient signage, lamps and streetlights add silhouette and scale.
+for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
+  const pole=MeshBuilder.CreateCylinder('streetlight-pole',{height:6.4,diameter:.16},scene);pole.position.set(x+9,3.2,z+9);pole.material=mats.dark;
+  const arm=makeBox('streetlight-arm',[1.4,.12,.12],[x+9.6,6.2,z+9],mats.dark);
+  const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
+}
+
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250};
+const keys=new Set();
+const buildingPieces=[];
+let ghost=null;
+let ghostSlot=0;
+const toast=document.getElementById('toast');
+function notify(message){toast.textContent=message;toast.classList.add('show');state.toastTimer=2.2;}
+function drawMinimap(){
+  const map=document.getElementById('minimap');if(!map)return;
+  const ctx=map.getContext('2d'),w=map.width,h=map.height,cx=w/2,cy=h/2;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle='#172838';ctx.fillRect(0,0,w,h);
+  const p=player.root.position,scale=document.getElementById('minimap-wrap').classList.contains('expanded') ? 0.42 : 0.27;
+  ctx.save();ctx.translate(cx-p.x*scale,cy-p.z*scale);
+  ctx.fillStyle='#59636b';
+  for(let v=-275;v<=275;v+=55){ctx.fillRect(v*scale-8*scale,-300*scale,16*scale,600*scale);ctx.fillRect(-300*scale,v*scale-8*scale,600*scale,16*scale);}
+  ctx.fillStyle='#d4bd83';
+  for(const [x,z] of [[-27.5,-27.5],[27.5,27.5],[-82.5,82.5],[82.5,-82.5]])ctx.fillRect((x-3)*scale,(z-3)*scale,6*scale,6*scale);
+  for(const n of npcs){ctx.fillStyle='#e7a16e';ctx.beginPath();ctx.arc(n.actor.root.position.x*scale,n.actor.root.position.z*scale,2.4,0,Math.PI*2);ctx.fill();}
+  for(const item of lootItems){ctx.fillStyle=item.type==='ammo'?'#f2c65d':item.type==='medkit'?'#4ed79a':'#59b7f5';ctx.beginPath();ctx.arc(item.mesh.position.x*scale,item.mesh.position.z*scale,2.8,0,Math.PI*2);ctx.fill();}
+  ctx.restore();
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-state.yaw);ctx.fillStyle='#ffcf57';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();ctx.restore();
+}
+function updateHUD(){
+  document.getElementById('health-value').textContent=Math.round(state.health);
+  document.getElementById('health-fill').style.width=state.health+'%';
+  document.getElementById('shield-value').textContent=state.shield;
+  document.getElementById('shield-fill').style.width=(state.shield/100*100)+'%';
+  document.getElementById('ammo-count').textContent=state.ammo;
+  document.getElementById('weapon-name').textContent=state.weapon;
+  document.querySelectorAll('.hot-slot').forEach(b=>b.classList.toggle('active',Number(b.dataset.slot)===state.slot));
+  const materialCount=document.getElementById('materials-count');if(materialCount)materialCount.textContent=state.materials;
+}
+function enterGame(){
+  state.active=true;state.paused=false;
+  document.getElementById('title-screen').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('pause-menu').classList.add('hidden');
+  canvas.requestPointerLock?.();
+  notify('WELCOME TO NEW YORK. TAKE YOUR TIME.');
+}
+document.getElementById('play-button').addEventListener('click',enterGame);
+function pauseGame(){state.paused=true;document.getElementById('pause-menu').classList.remove('hidden');document.exitPointerLock?.();}
+function resumeGame(){state.paused=false;document.getElementById('pause-menu').classList.add('hidden');canvas.requestPointerLock?.();}
+document.getElementById('resume-button').addEventListener('click',resumeGame);
+document.getElementById('restart-button').addEventListener('click',()=>{player.root.position.set(0,0,0);state.health=100;state.shield=50;state.ammo=12;state.reserve=48;state.velocity.set(0,0,0);updateHUD();resumeGame();notify('SESSION RESET');});
+document.getElementById('settings-button').addEventListener('click',()=>{document.getElementById('settings-menu').classList.remove('hidden');document.exitPointerLock?.();});
+document.getElementById('close-settings').addEventListener('click',()=>{document.getElementById('settings-menu').classList.add('hidden');if(state.active&&!state.paused)canvas.requestPointerLock?.();});
+document.getElementById('sensitivity').addEventListener('input',e=>state.sensitivity=Number(e.target.value));
+document.getElementById('quality').addEventListener('change',e=>{engine.setHardwareScalingLevel(e.target.value==='high'?1:e.target.value==='medium'?1.35:1.8);});
+document.addEventListener('pointerlockchange',()=>{if(state.active&&!state.paused&&document.pointerLockElement!==canvas){state.paused=true;document.getElementById('pause-menu').classList.remove('hidden');}});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas||!state.active||state.paused)return;state.yaw+=e.movementX*.0022*state.sensitivity;state.pitch=Math.max(-.15,Math.min(.62,state.pitch+e.movementY*.0018*state.sensitivity));});
+window.addEventListener('keydown',e=>{
+  keys.add(e.code);
+  if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+  if(e.code==='Escape'&&state.active&&!state.paused){pauseGame();return;}
+  if(e.code==='KeyQ'&&state.active){toggleBuild();return;}
+  if(e.code==='KeyF'&&state.active){editNearestBuild();return;}
+  if(e.code==='KeyR'&&state.active){if(state.buildMode)state.buildRotation+=Math.PI/2;else reload();return;}
+  if(e.code==='KeyE'&&state.active)interact();
+  if(e.code==='KeyM'&&state.active)document.getElementById('minimap-wrap').classList.toggle('expanded');
+  if(/^Digit[1-5]$/.test(e.code)){selectSlot(Number(e.code.slice(-1)));}
+});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{
+  if(!state.active||state.paused||document.pointerLockElement!==canvas)return;
+  if(e.button===0){if(state.buildMode)placeBuild();else fireWeapon();}
+  if(e.button===2&&state.buildMode)state.buildRotation+=Math.PI/2;
+});
+document.querySelectorAll('.hot-slot').forEach(b=>b.addEventListener('click',()=>selectSlot(Number(b.dataset.slot))));
+
+const touchControls=document.getElementById('touch-controls');
+if(navigator.maxTouchPoints>0||matchMedia('(max-width: 700px)').matches)touchControls.classList.remove('hidden');
+const stick=document.getElementById('move-stick');
+let stickPointer=null;
+function setStickKeys(dx,dy){
+  for(const k of ['KeyW','KeyA','KeyS','KeyD'])keys.delete(k);
+  if(dy<-.22)keys.add('KeyW');if(dy>.22)keys.add('KeyS');
+  if(dx<-.22)keys.add('KeyA');if(dx>.22)keys.add('KeyD');
+}
+stick.addEventListener('pointerdown',e=>{stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e);});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer)moveStick(e);});
+function moveStick(e){
+  const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=(e.clientX-cx)/(r.width*.38),dy=(e.clientY-cy)/(r.height*.38);
+  const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
+  stick.querySelector('i').style.transform=`translate(${dx*34}px,${dy*34}px)`;
+  setStickKeys(dx,dy);
+}
+function releaseStick(){stickPointer=null;setStickKeys(0,0);stick.querySelector('i').style.transform='translate(0,0)';}
+stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);stick.addEventListener('lostpointercapture',releaseStick);
+function bindTouchHold(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();if(key==='Fire'&&state.buildMode)placeBuild();else keys.add(key);el.setPointerCapture(e.pointerId);});const up=()=>keys.delete(key);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
+bindTouchHold('touch-jump','Space');bindTouchHold('touch-sprint','ShiftLeft');bindTouchHold('touch-fire','Fire');
+document.getElementById('touch-interact').addEventListener('pointerdown',e=>{e.preventDefault();interact();});
+let touchLook=null;
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.target.closest('.touch-controls'))touchLook={x:e.clientX,y:e.clientY};});
+canvas.addEventListener('pointermove',e=>{if(!touchLook||e.pointerType!=='touch')return;const dx=e.clientX-touchLook.x,dy=e.clientY-touchLook.y;touchLook={x:e.clientX,y:e.clientY};state.yaw+=dx*.004*state.sensitivity;state.pitch=Math.max(-.15,Math.min(.62,state.pitch+dy*.003*state.sensitivity));});
+canvas.addEventListener('pointerup',()=>touchLook=null);canvas.addEventListener('pointercancel',()=>touchLook=null);
+
+function selectSlot(slot){
+  state.slot=slot;
+  const items={1:'CITY PISTOL',2:'TACTICAL SHOTGUN',3:'BUILD: WALL',4:'BUILD: RAMP',5:'MED KIT'};
+  state.weapon=items[slot];
+  if(slot===3||slot===4){state.buildMode=true;document.getElementById('build-label').classList.remove('hidden');}
+  else if(state.buildMode){state.buildMode=false;document.getElementById('build-label').classList.add('hidden');if(ghost){ghost.dispose();ghost=null;}}
+  updateHUD();
+}
+function reload(){if(state.ammo===12||state.reserve<=0){notify('NO AMMO TO RELOAD');return;}const n=Math.min(12-state.ammo,state.reserve);state.ammo+=n;state.reserve-=n;updateHUD();notify('RELOADED');}
+function fireWeapon(){
+  if(state.slot===5){if(state.health>=100&&state.shield>=100){notify('VITALITY IS ALREADY FULL');return;}state.health=Math.min(100,state.health+35);state.shield=Math.min(100,state.shield+15);updateHUD();notify('SUPPLY KIT USED');state.slot=1;selectSlot(1);return;}
+  if(state.buildMode||performance.now()-state.lastShot<(state.slot===2?650:220))return;
+  if(state.ammo<=0){notify('OUT OF AMMO · PRESS R');return;}
+  state.lastShot=performance.now();state.ammo--;updateHUD();
+  const ray=camera.getForwardRay(90);
+  const hit=scene.pickWithRay(ray,m=>m.name==='head'||m.name==='jacket'||m.name==='trouser-leg'||m.name==='building-root');
+  // Soft muzzle flash and a short-lived tracer are feedback only; no combat objective is imposed.
+  const flash=MeshBuilder.CreateSphere('muzzle-flash',{diameter:.19,segments:6},scene);
+  flash.position.copyFrom(player.root.position.add(new Vector3(0,1.45,0)).add(camera.getForwardRay(1.2).direction));
+  const fm=new StandardMaterial('flash-mat',scene);fm.emissiveColor=new Color3(1,.68,.2);flash.material=fm;
+  setTimeout(()=>flash.dispose(),65);
+  if(hit?.hit&&hit.pickedMesh){notify('TARGET HIT');}
+}
+function toggleBuild(){
+  state.buildMode=!state.buildMode;
+  document.getElementById('build-label').classList.toggle('hidden',!state.buildMode);
+  if(state.buildMode){selectSlot(3);notify('BUILD MODE · PLACE A PIECE');}
+  else{if(ghost){ghost.dispose();ghost=null;}notify('BUILD MODE OFF');}
+}
+function createBuildGhost(){
+  if(ghost)ghost.dispose();
+  const size=state.slot===4?{width:5,height:.28,depth:5}:{width:5,height:3.2,depth:.25};
+  ghost=MeshBuilder.CreateBox('build-preview',size,scene);
+  ghostSlot=state.slot;
+  const gm=new StandardMaterial('ghost-material',scene);gm.diffuseColor=new Color3(.25,.75,1);gm.alpha=.38;gm.emissiveColor=new Color3(.08,.3,.5);ghost.material=gm;
+}
+function placeBuild(){
+  if(!ghost)return;
+  if(state.materials<10){notify('NOT ENOUGH BUILD MATERIALS');return;}
+  state.materials-=10;updateHUD();
+  const ramp=state.slot===4;
+  const piece=MeshBuilder.CreateBox(ramp?'placed-ramp':'placed-wall',ramp?{width:5,height:.28,depth:5}:{width:5,height:3.2,depth:.3},scene);
+  piece.position.copyFrom(ghost.position);piece.rotation.copyFrom(ghost.rotation);
+  if(ramp)piece.rotation.x=-.34;
+  const pm=new StandardMaterial('placed-material',scene);pm.diffuseColor=new Color3(.53,.66,.72);pm.specularPower=28;piece.material=pm;piece.checkCollisions=true;piece.receiveShadows=true;
+  const buildObstacle={x:piece.position.x,z:piece.position.z,w:5,d:ramp?5:.3,h:ramp?2:3.2};
+  piece.metadata={buildObstacle};
+  buildingPieces.push(piece);obstacles.push(buildObstacle);
+  if(buildingPieces.length>35){buildingPieces.shift().dispose();obstacles.pop();}
+  notify(ramp?'RAMP PLACED':'WALL PLACED');
+}
+function showDialogue(name){
+  const lines={
+    Jerry:"I was aiming for a quiet day. Somehow the entire block has become part of the story.",
+    George:"There are too many decisions in this city. I just wanted to find a parking spot.",
+    Elaine:"I have places to be, people to see, and absolutely no patience for this sidewalk.",
+    Kramer:"I have an idea. It is either brilliant or a terrible idea. Usually both.",
+    Newman:"The mail route has taken me to some very interesting corners of this neighborhood.",
+    Puddy:"Yeah. Just enjoying the day.",
+    Peterman:"Every street corner is a little adventure waiting to be discovered.",
+    Frank:"I need a minute. Maybe two. Then we'll see what happens."
+  };
+  document.getElementById('dialogue-name').textContent=name.toUpperCase();
+  document.getElementById('dialogue-line').textContent=lines[name]||"Nice day to explore the neighborhood, isn't it?";
+  document.getElementById('dialogue-panel').classList.remove('hidden');
+}
+function closeDialogue(){document.getElementById('dialogue-panel').classList.add('hidden');}
+document.getElementById('dialogue-close').addEventListener('click',closeDialogue);
+function editNearestBuild(){
+  if(!buildingPieces.length){notify('NO STRUCTURES TO EDIT');return;}
+  let best=null,bestDistance=9;
+  for(const piece of buildingPieces){const d=Vector3.Distance(player.root.position,piece.position);if(d<bestDistance){best=piece;bestDistance=d;}}
+  if(!best){notify('MOVE CLOSER TO A STRUCTURE');return;}
+  const obstacle=best.metadata?.buildObstacle;
+  if(obstacle){const index=obstacles.indexOf(obstacle);if(index>=0)obstacles.splice(index,1);}
+  buildingPieces.splice(buildingPieces.indexOf(best),1);best.dispose();notify('STRUCTURE EDITED · PIECE REMOVED');
+}
+function interact(){
+  if(!document.getElementById('dialogue-panel').classList.contains('hidden')){closeDialogue();return;}
+  if(state.vehicle){
+    player.root.position.copyFrom(state.vehicle.root.position.add(new Vector3(2,0,0)));
+    state.vehicle=null;state.vehicleSpeed=0;notify('EXITED VEHICLE');return;
+  }
+  if(state.interior){
+    player.root.position.copyFrom(state.returnPosition||Vector3.Zero());
+    state.interior=null;state.returnPosition=null;
+    notify('BACK ON THE STREETS OF MANHATTAN');return;
+  }
+  const p=player.root.position;
+  const nearestLoot=lootItems.map((item,index)=>({item,index,d:Vector3.Distance(p,item.mesh.position)})).sort((a,b)=>a.d-b.d)[0];
+  if(nearestLoot&&nearestLoot.d<4){
+    const item=nearestLoot.item;
+    if(item.type==='ammo'){state.reserve+=24;notify('AMMO PICKED UP · +24');}
+    else if(item.type==='medkit'){state.health=Math.min(100,state.health+35);state.shield=Math.min(100,state.shield+15);notify('SUPPLY KIT · VITALITY RESTORED');}
+    else{state.materials+=50;notify('BUILD MATERIALS · +50');}
+    item.mesh.dispose();item.ring.dispose();lootItems.splice(nearestLoot.index,1);updateHUD();return;
+  }
+  const nearestVehicle=vehicles.map(v=>({v,d:Vector3.Distance(p,v.root.position)})).sort((a,b)=>a.d-b.d)[0];
+  if(nearestVehicle&&nearestVehicle.d<5){state.vehicle=nearestVehicle.v;state.vehicleSpeed=0;player.root.position.copyFrom(state.vehicle.root.position);notify('ENTERED CITY TAXI · W / S DRIVE · A / D STEER · E EXIT');return;}
+  const landmark=[["MONK'S CAFE",-27.5,-27.5],["JERRY'S APARTMENT",27.5,27.5],["BODEGA",-82.5,82.5],["PETERMAN'S",82.5,-82.5]].sort((a,b)=>Math.hypot(p.x-a[1],p.z-a[2])-Math.hypot(p.x-b[1],p.z-b[2]))[0];
+  if(Math.hypot(p.x-landmark[1],p.z-landmark[2])<17){
+    if(landmark[0]==="MONK'S CAFE"||landmark[0]==="JERRY'S APARTMENT"){
+      state.returnPosition=p.clone();
+      state.interior=landmark[0];
+      player.root.position.set(235,0,landmark[0]==="MONK'S CAFE"?240:195);
+      state.yaw=Math.PI;notify('ENTERED '+landmark[0]+' · PRESS E TO EXIT');
+    }else notify('WELCOME TO '+landmark[0]);
+  }else if(state.nearby)showDialogue(state.nearby);
+  else notify('TAKE A LOOK AROUND. THE CITY IS YOURS.');
+}
+function updateBuildGhost(){
+  if(!state.buildMode)return;
+  if(!ghost||ghostSlot!==state.slot)createBuildGhost();
+  const forward=new Vector3(Math.sin(state.yaw),0,Math.cos(state.yaw));
+  const pos=player.root.position.add(forward.scale(6));
+  ghost.position.set(Math.round(pos.x/2)*2,1.65,Math.round(pos.z/2)*2);
+  ghost.rotation.y=state.buildRotation;
+}
+function blockedAt(pos){
+  for(const b of obstacles){if(Math.abs(pos.x-b.x)<b.w/2+.65&&Math.abs(pos.z-b.z)<b.d/2+.65&&pos.y<b.h+.2)return true;}
+  return false;
+}
+function updatePlayer(dt){
+  if(!state.active||state.paused)return;
+  if(state.vehicle){
+    const v=state.vehicle;
+    const throttle=keys.has('KeyW')?1:keys.has('KeyS')?-.55:0;
+    state.vehicleSpeed+=throttle*16*dt;
+    state.vehicleSpeed*=Math.pow(.985,dt*60);
+    state.vehicleSpeed=Math.max(-7,Math.min(23,state.vehicleSpeed));
+    const steer=(keys.has('KeyA')?1:0)-(keys.has('KeyD')?1:0);
+    v.root.rotation.y+=steer*dt*(.65+Math.abs(state.vehicleSpeed)*.035)*Math.sign(state.vehicleSpeed||1);
+    state.yaw=v.root.rotation.y;
+    v.root.position.addInPlace(new Vector3(Math.sin(v.root.rotation.y),0,Math.cos(v.root.rotation.y)).scale(state.vehicleSpeed*dt));
+    player.root.position.copyFrom(v.root.position);player.root.rotation.y=v.root.rotation.y;
+    const target=player.root.position.add(new Vector3(0,1.8,0));
+    const d=target.add(new Vector3(-Math.sin(state.yaw)*8,3,-Math.cos(state.yaw)*8));
+    camera.position=Vector3.Lerp(camera.position,d,1-Math.pow(.0008,dt));camera.setTarget(target);
+    document.getElementById('location-label').textContent='CITY TAXI · '+Math.round(Math.abs(state.vehicleSpeed)*3.6)+' KM/H';
+    return;
+  }
+  const forward=new Vector3(Math.sin(state.yaw),0,Math.cos(state.yaw));
+  const right=new Vector3(forward.z,0,-forward.x);
+  let wish=Vector3.Zero();
+  if(keys.has('KeyW'))wish.addInPlace(forward);
+  if(keys.has('KeyS'))wish.subtractInPlace(forward);
+  if(keys.has('KeyD'))wish.addInPlace(right);
+  if(keys.has('KeyA'))wish.subtractInPlace(right);
+  if(wish.lengthSquared()>0)wish.normalize();
+  if(keys.has('Fire'))fireWeapon();
+  const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight');
+  const sliding=(keys.has('ControlLeft')||keys.has('ControlRight'))&&sprint;
+  const speed=sliding?12.5:sprint?9.7:6.2;
+  const accel=state.grounded?34:12;
+  state.velocity.x+=(wish.x*speed-state.velocity.x)*Math.min(1,accel*dt);
+  state.velocity.z+=(wish.z*speed-state.velocity.z)*Math.min(1,accel*dt);
+  if(keys.has('Space')&&state.grounded){state.velocity.y=8.5;state.grounded=false;}
+  state.velocity.y-=22*dt;
+  const old=player.root.position.clone();
+  const next=old.add(state.velocity.scale(dt));
+  if(next.y<=0){next.y=0;state.velocity.y=0;state.grounded=true;}
+  if(blockedAt(new Vector3(next.x,next.y,next.z))){next.x=old.x;next.z=old.z;state.velocity.x=0;state.velocity.z=0;}
+  player.root.position.copyFrom(next);
+  if(wish.lengthSquared()>.001){player.root.rotation.y=Math.atan2(wish.x,wish.z);state.walkTime+=dt*(sliding?13:sprint?12:8);}
+  else state.walkTime+=dt*2;
+  const moving=wish.lengthSquared()>.001;
+  player.legs[0].rotation.x=moving?Math.sin(state.walkTime)*.62:0;
+  player.legs[1].rotation.x=moving?-Math.sin(state.walkTime)*.62:0;
+  player.arms[0].rotation.x=moving?-Math.sin(state.walkTime)*.35:-.08;
+  player.arms[1].rotation.x=moving?Math.sin(state.walkTime)*.35:-.08;
+  if(sliding){player.root.scaling.y=.72;}else{player.root.scaling.y=1;}
+  // Camera follows over the right shoulder with damped orbit and collision-safe distance.
+  const target=player.root.position.add(new Vector3(0,sliding?1.15:1.65,0));
+  const distance=sliding?7.2:7.8;
+  const horiz=Math.cos(state.pitch)*distance;
+  const desired=target.add(new Vector3(-Math.sin(state.yaw)*horiz,Math.sin(state.pitch)*distance+1.1,-Math.cos(state.yaw)*horiz));
+  camera.position=Vector3.Lerp(camera.position,desired,1-Math.pow(.0008,dt));
+  camera.setTarget(target.add(new Vector3(Math.sin(state.yaw)*2.2,0,Math.cos(state.yaw)*2.2)));
+  updateBuildGhost();
+  let closest=null,dist=3.8;
+  for(const n of npcs){const d=Vector3.Distance(player.root.position,n.actor.root.position);if(d<dist){dist=d;closest=n.name;}}
+  state.nearby=closest;
+  const lootNear=lootItems.map(item=>({item,d:Vector3.Distance(player.root.position,item.mesh.position)})).sort((a,b)=>a.d-b.d)[0];
+  state.nearbyLoot=lootNear&&lootNear.d<4?lootNear.item:null;
+  document.getElementById('interaction-prompt').classList.toggle('hidden',!closest&&!state.nearbyLoot&&!state.interior);
+  if(state.interior)document.getElementById('interaction-prompt').textContent='E  ·  EXIT TO NEW YORK';
+  else if(state.nearbyLoot)document.getElementById('interaction-prompt').textContent='E  ·  PICK UP '+state.nearbyLoot.type.toUpperCase();
+  else if(closest)document.getElementById('interaction-prompt').textContent='E  ·  TALK TO '+closest.toUpperCase();
+  const sectorX=Math.round(player.root.position.x/55),sectorZ=Math.round(player.root.position.z/55);
+  document.getElementById('location-label').textContent=Math.abs(sectorX)+Math.abs(sectorZ)<1?'MIDTOWN':Math.abs(sectorX)>2?'UPTOWN / DOWNTOWN':'MANHATTAN';
+  document.getElementById('clock-label').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+function updateLoot(dt){for(const item of lootItems){item.phase+=dt*1.7;item.mesh.rotation.y+=dt*.8;item.mesh.position.y=.85+Math.sin(item.phase)*.18;item.ring.rotation.y-=dt*.6;}}
+function updateNpcs(dt){
+  if(!state.active||state.paused)return;
+  for(const n of npcs){
+    n.phase+=dt*.45;
+    const dest=n.origin.add(new Vector3(Math.sin(n.phase)*2.2,0,Math.cos(n.phase*.7)*2.2));
+    n.actor.root.position=Vector3.Lerp(n.actor.root.position,dest,Math.min(1,dt*.6));
+    n.actor.root.rotation.y=Math.atan2(Math.cos(n.phase)*1.2,Math.sin(n.phase*.7)*1.2);
+    n.actor.legs[0].rotation.x=Math.sin(n.phase*2)*.12;
+    n.actor.legs[1].rotation.x=-Math.sin(n.phase*2)*.12;
+  }
+}
+let last=performance.now();
+engine.runRenderLoop(()=>{
+  const now=performance.now(),dt=Math.min(.04,(now-last)/1000);last=now;
+  updatePlayer(dt);updateNpcs(dt);updateLoot(dt);drawMinimap();
+  if(state.toastTimer>0){state.toastTimer-=dt;if(state.toastTimer<=0)toast.classList.remove('show');}
+  scene.render();
+});
+window.addEventListener('resize',()=>engine.resize());
+updateHUD();
+
+window.__NY_SHOWDOWN__ = { scene, engine, getPlayerPosition: () => player.root.position.asArray(), getState: () => ({ active: state.active, paused: state.paused, interior: state.interior, vehicle: Boolean(state.vehicle) }) };
