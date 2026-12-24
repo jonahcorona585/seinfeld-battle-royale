@@ -329,8 +329,8 @@ async function buildWorld() {
   placeAsset('storefront', [-14.5, 0, 35], 9.5, Math.PI / 2, 'Monk’s Cafe');
   placeAsset('storefront', [-14.5, 0, 55], 9.5, Math.PI / 2, 'storefront');
   makeSign("MONK'S CAFE", -11.2, 4.5, 35, 5.4, Math.PI / 2);
-  placeAsset('brownstone', [14.5, 0, 35], 13.5, Math.PI / 2, 'brownstone');
-  placeAsset('brownstone', [14.5, 0, 55], 13.5, Math.PI / 2, 'brownstone');
+  placeAsset('brownstone', [14.5, 0, 35], 13.5, Math.PI, 'brownstone');
+  placeAsset('brownstone', [14.5, 0, 55], 13.5, Math.PI, 'brownstone');
   makeSign("JERRY'S APT", 11.2, 4.8, 35, 5.1, -Math.PI / 2);
   placeAsset('cityBuilding', [-15, 0, 75], 16.5, Math.PI / 2, 'apartment');
   placeAsset('cityBuilding', [15, 0, 75], 16.5, -Math.PI / 2, 'apartment');
@@ -339,14 +339,14 @@ async function buildWorld() {
 
   // Extend both sides into connected blocks rather than leaving the avenue surrounded by empty ground.
   // The same authored GLBs are reused with varied scale, spacing and facade orientation.
-  const blockDepths = [-102, -80, -58, -36, -14, 8, 82, 104];
+  const blockDepths = [-102, -80, -58, -36, 82, 104];
   blockDepths.forEach((z, index) => {
     const leftKey = index % 3 === 0 ? 'storefront' : index % 3 === 1 ? 'brownstone' : 'cityBuilding';
     const rightKey = index % 3 === 1 ? 'storefront' : index % 3 === 2 ? 'brownstone' : 'cityBuilding';
     const leftHeight = leftKey === 'brownstone' ? 13.5 : leftKey === 'storefront' ? 9.5 : 16.5;
     const rightHeight = rightKey === 'brownstone' ? 13.5 : rightKey === 'storefront' ? 9.5 : 16.5;
-    const leftRotation = leftKey === 'brownstone' ? -Math.PI / 2 : Math.PI / 2;
-    const rightRotation = rightKey === 'brownstone' ? Math.PI / 2 : -Math.PI / 2;
+    const leftRotation = leftKey === 'brownstone' ? 0 : Math.PI / 2;
+    const rightRotation = rightKey === 'brownstone' ? Math.PI : -Math.PI / 2;
     placeAsset(leftKey, [-14.5, 0, z], leftHeight, leftRotation, 'left block building');
     placeAsset(rightKey, [14.5, 0, z], rightHeight, rightRotation, 'right block building');
   });
