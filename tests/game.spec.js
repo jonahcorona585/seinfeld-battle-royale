@@ -23,6 +23,10 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   expect(result.height).toBeGreaterThan(0);
   expect(result.sceneReady).toBeTruthy();
   expect(result.minimapReady).toBeTruthy();
+  await page.keyboard.press('i');
+  await expect(page.locator('#inventory-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#inventory-menu')).toBeHidden();
   expect(pageErrors).toEqual([]);
 });
 
