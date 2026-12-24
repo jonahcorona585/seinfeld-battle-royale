@@ -57,10 +57,13 @@ test('the title screen renders the live city and moving street traffic', async (
   await expect(page.locator('#loading-screen')).toBeHidden();
   await expect(page.locator('#title-screen')).toBeVisible();
   const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions());
+  const cameraBefore = await page.evaluate(() => window.__NY_SHOWDOWN__.getCameraPosition());
   await page.waitForTimeout(900);
   const after = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions());
+  const cameraAfter = await page.evaluate(() => window.__NY_SHOWDOWN__.getCameraPosition());
   expect(before.length).toBeGreaterThan(5);
   expect(after.some((p, i) => Math.abs(p[0] - before[i][0]) > 0.2)).toBeTruthy();
+  expect(Math.abs(cameraAfter[0]-cameraBefore[0])+Math.abs(cameraAfter[2]-cameraBefore[2])).toBeGreaterThan(0.2);
 });
 
 test('keyboard movement updates the player in the browser runtime', async ({ page }) => {
