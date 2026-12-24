@@ -422,7 +422,7 @@ function selectSlot(slot){
   else if(state.buildMode){state.buildMode=false;document.getElementById('build-label').classList.add('hidden');if(ghost){ghost.dispose();ghost=null;}}
   updateHUD();
 }
-function reload(){if(state.ammo===12||state.reserve<=0){notify('NO AMMO TO RELOAD');return;}const n=Math.min(12-state.ammo,state.reserve);state.ammo+=n;state.reserve-=n;updateHUD();notify('RELOADED');}
+function reload(){const shotgun=state.slot===2,capacity=shotgun?6:12,current=shotgun?state.shotgunAmmo:state.ammo,reserve=shotgun?state.shotgunReserve:state.reserve;if(current>=capacity||reserve<=0){notify('NO AMMO TO RELOAD');return;}playSfx('reload');const loaded=Math.min(capacity-current,reserve);if(shotgun){state.shotgunAmmo+=loaded;state.shotgunReserve-=loaded;}else{state.ammo+=loaded;state.reserve-=loaded;}updateHUD();notify('RELOADED');}
 function fireWeapon(){
   if(state.slot===5){if(state.health>=100&&state.shield>=100){notify('VITALITY IS ALREADY FULL');return;}state.health=Math.min(100,state.health+35);state.shield=Math.min(100,state.shield+15);updateHUD();notify('SUPPLY KIT USED');state.slot=1;selectSlot(1);return;}
   if(state.buildMode||performance.now()-state.lastShot<(state.slot===2?650:220))return;
