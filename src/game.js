@@ -368,20 +368,45 @@ function createHumanoid(name, outfit, isPlayer=false){
   hair.scaling.y=name==='Kramer'?.72:name==='Elaine'?.58:.45;
   hair.position.y=name==='Kramer'?2.48:2.38;
   hair.material=['Estelle','Morty','Helen'].includes(name)?mats.concrete:mats.black;hair.parent=root;
-  const eyeMat=mats.dark;
+  // Face construction uses layered forms and subtle proportions so the cast reads as
+  // individual people at gameplay distance instead of identical toy-like heads.
+  const eyeMat=mat('eye-white-'+name,'#f4eee2',.42);
+  const irisMat=mat('iris-'+name,'#55483e',.35);
   for(const x of [-.105,.105]){
-    const eye=MeshBuilder.CreateSphere('eye',{diameter:.045,segments:8},scene);eye.position.set(x,2.23,-.22);eye.material=eyeMat;eye.parent=root;
+    const socket=MeshBuilder.CreateSphere('eye-socket',{diameter:.105,segments:12},scene);
+    socket.scaling.set(1,.72,.55);socket.position.set(x,2.23,-.205);socket.material=mats.skin;socket.parent=root;
+    const eye=MeshBuilder.CreateSphere('eye',{diameter:.067,segments:12},scene);
+    eye.scaling.set(1,.68,.6);eye.position.set(x,2.23,-.245);eye.material=eyeMat;eye.parent=root;
+    const iris=MeshBuilder.CreateSphere('iris',{diameter:.032,segments:10},scene);
+    iris.position.set(x,2.23,-.272);iris.material=irisMat;iris.parent=root;
     if(['George','Jerry','Kramer','Morty','Estelle','Helen'].includes(name)){
-      const frame=MeshBuilder.CreateTorus('eyewear-frame',{diameter:.16,thickness:.018,tessellation:16},scene);
-      frame.position.set(x,2.23,-.235);frame.material=mats.dark;frame.parent=root;
+      const frame=MeshBuilder.CreateTorus('eyewear-frame',{diameter:.19,thickness:.018,tessellation:20},scene);
+      frame.scaling.y=.72;frame.position.set(x,2.23,-.265);frame.material=mats.dark;frame.parent=root;
+      const bridge=part('glasses-bridge',[.09,.025,.025],[0,2.23,-.27],mats.dark);
     }
   }
   for(const x of [-.105,.105]){
-    const brow=MeshBuilder.CreateBox('eyebrow',{width:.13,height:.035,depth:.045},scene);
-    brow.position.set(x,2.31,-.235);brow.rotation.z=x<0?-.12:.12;brow.material=mats.black;brow.parent=root;
+    const brow=MeshBuilder.CreateCapsule('eyebrow',{height:.17,radius:.025,tessellation:8},scene);
+    brow.position.set(x,2.34,-.235);brow.rotation.z=x<0?-.12:.12;brow.material=mats.black;brow.parent=root;
   }
-  const nose=MeshBuilder.CreateSphere('nose',{diameter:.09,segments:10},scene);nose.scaling.set(.7,.8,1.15);nose.position.set(0,2.14,-.25);nose.material=mats.skin;nose.parent=root;
-  const mouth=part('mouth',[.13,.025,.025],[0,2.06,-.245],mats.red);
+  const nose=MeshBuilder.CreateSphere('nose',{diameter:.12,segments:12},scene);
+  nose.scaling.set(.68,.82,1.35);nose.position.set(0,2.14,-.275);nose.material=mats.skin;nose.parent=root;
+  const mouth=MeshBuilder.CreateCapsule('mouth',{height:.16,radius:.018,tessellation:8},scene);
+  mouth.rotation.z=Math.PI/2;mouth.position.set(0,2.045,-.247);mouth.material=mats.red;mouth.parent=root;
+  const chin=MeshBuilder.CreateSphere('chin',{diameter:.19,segments:10},scene);
+  chin.scaling.set(1,.42,.45);chin.position.set(0,1.99,-.17);chin.material=mats.skin;chin.parent=root;
+  // Clothing tailoring: collar, buttons, cuffs and pockets create readable silhouettes.
+  for(const side of [-1,1]){
+    const collar=part('shirt-collar',[.19,.16,.12],[side*.105,1.83,-.32],mats.white);
+    collar.rotation.z=side*.32;
+    const cuff=part('jacket-cuff',[.28,.13,.27],[side*.42,1.13,0],outfit);
+    cuff.rotation.z=side*.12;
+  }
+  for(let button=0;button<3;button++){
+    const dot=MeshBuilder.CreateSphere('shirt-button',{diameter:.035,segments:8},scene);
+    dot.position.set(0,1.66-button*.17,-.365);dot.material=mats.yellow;dot.parent=root;
+  }
+  const pocket=part('jacket-pocket',[.22,.2,.045],[.22,1.35,-.355],outfit);
   if(name==='Kramer'){
     for(const side of [-1,1]){const curl=MeshBuilder.CreateSphere('wild-hair',{diameter:.28,segments:8},scene);curl.position.set(side*.23,2.3,.02);curl.material=mats.black;curl.parent=root;}
   }else if(name==='Elaine'){
@@ -409,11 +434,33 @@ function createHumanoid(name, outfit, isPlayer=false){
   const arms=[],legs=[];
   for(const side of [-1,1]){
     const armPivot=new TransformNode('arm-pivot',scene);armPivot.position.set(side*.42,1.76,0);armPivot.parent=root;
-    const arm=MeshBuilder.CreateCapsule('arm',{height:.82,radius:.13},scene);arm.position.y=-.34;arm.material=outfit;arm.parent=armPivot;arms.push(armPivot);
-    const hand=MeshBuilder.CreateSphere('hand',{diameter:.22,segments:8},scene);hand.position.y=-.72;hand.material=mats.skin;hand.parent=armPivot;
+    const arm=MeshBuilder.CreateCapsule('arm',{height:.9,radius:.145,tessellation:14},scene);arm.position.y=-.34;arm.material=outfit;arm.parent=armPivot;arms.push(armPivot);
+    const hand=MeshBuilder.CreateSphere('hand',{diameter:.23,segments:12},scene);hand.scaling.set(.85,1.12,.82);hand.position.y=-.77;hand.material=mats.skin;hand.parent=armPivot;
+    for(let finger=0;finger<3;finger++){
+      const digit=MeshBuilder.CreateCapsule('finger',{height:.13,radius:.035,tessellation:6},scene);
+      digit.position.set((finger-1)*.055,-.86,-.035);digit.material=mats.skin;digit.parent=armPivot;
+    }
     const legPivot=new TransformNode('leg-pivot',scene);legPivot.position.set(side*.19,.9,0);legPivot.parent=root;
     const leg=MeshBuilder.CreateCapsule('trouser-leg',{height:.88,radius:.16},scene);leg.position.y=-.37;leg.material=isPlayer?mats.denim:mats.black;leg.parent=legPivot;legs.push(legPivot);
-    const shoe=MeshBuilder.CreateBox('shoe',{width:.31,height:.15,depth:.48},scene);shoe.position.set(0,-.78,-.08);shoe.material=mats.dark;shoe.parent=legPivot;
+    const shoe=MeshBuilder.CreateBox('shoe',{width:.34,height:.19,depth:.54},scene);shoe.position.set(0,-.78,-.1);shoe.material=mats.dark;shoe.parent=legPivot;
+    const sole=MeshBuilder.CreateBox('shoe-sole',{width:.35,height:.045,depth:.55},scene);sole.position.set(0,-.87,-.1);sole.material=mats.white;sole.parent=legPivot;
+    const trouserCrease=MeshBuilder.CreateBox('trouser-crease',{width:.018,height:.48,depth:.018},scene);trouserCrease.position.set(0,-.39,-.16);trouserCrease.material=mats.concrete;trouserCrease.parent=legPivot;
+  }
+  // Distinct character-specific styling accents, kept intentionally understated.
+  if(name==='Jerry'){
+    part('jerry-sweater-hem',[.67,.12,.38],[0,1.02,0],outfit);
+    for(let y=0;y<4;y++)part('sweater-knit',[.62,.018,.36],[0,1.13+y*.09,.005],mats.blueglass);
+  }else if(name==='George'){
+    part('george-shirt-collar',[.48,.2,.16],[0,1.82,-.29],mats.white);
+    part('george-belt',[.61,.1,.37],[0,.91,0],mats.dark);
+  }else if(name==='Elaine'){
+    part('elaine-blazer-lapel',[.16,.62,.09],[-.17,1.5,-.34],outfit).rotation.z=-.22;
+    part('elaine-blazer-lapel',[.16,.62,.09],[.17,1.5,-.34],outfit).rotation.z=.22;
+  }else if(name==='Kramer'){
+    for(let stripe=0;stripe<4;stripe++)part('kramer-shirt-stripe',[.62,.045,.04],[0,1.18+stripe*.17,-.29],mats.white);
+  }else if(name==='Newman'){
+    part('newman-mail-bag',[.48,.58,.18],[.48,1.05,.12],mats.wood).rotation.z=-.22;
+    part('newman-mail-strap',[.09,.9,.08],[.28,1.42,-.1],mats.yellow).rotation.z=-.3;
   }
   const weapon=makeBox('sidearm',[.13,.15,.48],[.43,1.14,-.28],mats.dark,root);
   weapon.rotation.x=-.08;
@@ -841,6 +888,10 @@ function updatePlayer(dt){
   player.arms[1].rotation.x=moving?Math.sin(state.walkTime)*.35:-.08;
   if(sliding){player.root.scaling.y=.72;}else{player.root.scaling.y=1;}
   // Camera follows over the right shoulder with damped orbit and collision-safe distance.
+  // Character gait drives the full upper body and keeps the over-shoulder framing
+  // aligned with the reference footage's close, responsive third-person camera.
+  player.root.position.y+=0;
+  player.torso.rotation.z=moving?Math.sin(state.walkTime*2)*.025:Math.sin(now*.0015)*.008;
   const target=player.root.position.add(new Vector3(0,sliding?1.15:1.65,0));
   const distance=sliding?7.2:7.8;
   const horiz=Math.cos(state.pitch)*distance;
@@ -878,8 +929,13 @@ function updateNpcs(dt){
     const dest=n.origin.add(new Vector3(Math.sin(n.phase)*2.2,0,Math.cos(n.phase*.7)*2.2));
     n.actor.root.position=Vector3.Lerp(n.actor.root.position,dest,Math.min(1,dt*.6));
     n.actor.root.rotation.y=Math.atan2(Math.cos(n.phase)*1.2,Math.sin(n.phase*.7)*1.2)+Math.PI;
-    n.actor.legs[0].rotation.x=Math.sin(n.phase*2)*.12;
-    n.actor.legs[1].rotation.x=-Math.sin(n.phase*2)*.12;
+    const strolling=Math.abs(Math.sin(n.phase*1.3))>.16;
+    n.actor.legs[0].rotation.x=strolling?Math.sin(n.phase*2)*.2:0;
+    n.actor.legs[1].rotation.x=strolling?-Math.sin(n.phase*2)*.2:0;
+    n.actor.arms[0].rotation.x=strolling?-Math.sin(n.phase*2)*.12:-.04;
+    n.actor.arms[1].rotation.x=strolling?Math.sin(n.phase*2)*.12:.04;
+    n.actor.torso.rotation.z=Math.sin(n.phase*.8)*.018;
+    n.actor.root.position.y=.025+Math.abs(Math.sin(n.phase*2))*.025;
   }
 }
 let last=performance.now();
