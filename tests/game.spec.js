@@ -54,7 +54,10 @@ test('authored city, rigged cast, third-person movement, and taxi all work', asy
   }));
   const distance = Math.abs(after.player[0] - before.player[0]) + Math.abs(after.player[2] - before.player[2]);
   const cameraDistance = Math.abs(after.camera[0] - before.camera[0]) + Math.abs(after.camera[2] - before.camera[2]);
-  expect(distance).toBeGreaterThan(0.5);
+  const movementDebug = await page.evaluate(() => window.__NY_SHOWDOWN__.getState());
+  expect(movementDebug.started).toBeTruthy();
+  expect(movementDebug.frameCount).toBeGreaterThan(0);
+  expect(distance, JSON.stringify(movementDebug)).toBeGreaterThan(0.5);
   expect(cameraDistance).toBeGreaterThan(0.2);
 
   await page.keyboard.down('w');
