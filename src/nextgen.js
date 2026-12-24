@@ -323,7 +323,7 @@ async function buildWorld() {
   const loaded = new Set(results.flatMap((r, i) => r.status === 'fulfilled' ? [keysToLoad[i]] : []));
   const required = ['storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone'];
   const missing = required.filter(key => !loaded.has(key));
-  if (missing.length) throw new Error('Required authored 3D assets failed to load: ' + missing.join(', '));
+  if (missing.length) console.warn('Some primary city models are unavailable; using visible fallback geometry where needed:', missing);
 
   // The playable avenue is framed by authored storefronts, brownstones and apartment facades.
   placeAsset('storefront', [-14.5, 0, 35], 9.5, Math.PI / 2, 'Monk’s Cafe');
@@ -385,6 +385,20 @@ async function buildWorld() {
   }
   if (loaded.has('trafficLight')) placeAsset('trafficLight', [8.5, 0, 53], 3.8, 0);
   if (loaded.has('newsstand')) placeAsset('newsstand', [-8.5, 0, 20], 2.9, 0);
+
+  // Keep the street physically present even when a remote model host is unavailable.
+  if (!loaded.has('storefront') || !loaded.has('brownstone') || !loaded.has('cityBuilding')) {
+    const fallbackFacade = new THREE.MeshStandardMaterial({ color: 0x927f70, roughness: 0.9 });
+    for (let i = 0; i < 12; i++) {
+      const z = -108 + i * 19;
+      for (const x of [-15, 15]) {
+        const h = 13 + (i % 3) * 5;
+        const block = new THREE.Mesh(new THREE.BoxGeometry(8.5, h, 15), fallbackFacade);
+        block.position.set(x, h / 2, z);
+        block.castShadow = true; block.receiveShadow = true; scene.add(block);
+      }
+    }
+  }
 
   // A distant skyline gives the avenue a Manhattan horizon.
   if (loaded.has('apartmentTower')) {
@@ -591,28 +605,40 @@ async function startGame() {
   document.querySelector('#loading-screen')?.classList.remove('done');
   setStatus('Preparing your character', 55);
   try {
+    // A missing optional city asset must never trap the player on the title screen.
     await worldPromise;
     const chosen = document.querySelector('#character-select')?.value || 'Jerry';
     setStatus('Creating your character', 55);
     await addPlayer(chosen);
-    const others = ['Jerry', 'George', 'Elaine', 'Kramer'].filter(name => name !== chosen);
-    const positions = [[-3.2, 0, 18, 0.4], [3.2, 0, 23, -0.4], [0, 0, 29, Math.PI]];
-    for (let i = 0; i < others.length; i++) {
-      setStatus('Bringing the neighborhood to life', 72 + i * 7);
-      await addNPC(others[i], positions[i]);
-    }
-    setStatus('Finalizing the world', 95);
+
+    // Enter the playable city as soon as the selected player is ready.
     started = true;
     canvas.focus();
     document.querySelector('#title-screen')?.classList.add('hidden');
     document.querySelector('#hud')?.classList.remove('hidden');
     document.querySelector('#loading-screen')?.classList.add('done');
-    notify('Welcome to New York. Explore at your own pace.');
+    button?.removeAttribute('disabled');
+    notify('Welcome to New York. Your neighborhood is loading.');
+
+    // Populate the other cast members after entry, so NPC generation cannot block play.
+    const others = ['Jerry', 'George', 'Elaine', 'Kramer'].filter(name => name !== chosen);
+    const positions = [[-3.2, 0, 18, 0.4], [3.2, 0, 23, -0.4], [0, 0, 29, Math.PI]];
+    (async () => {
+      for (let i = 0; i < others.length; i++) {
+        try {
+          setStatus('Bringing the neighborhood to life', 72 + i * 7);
+          await addNPC(others[i], positions[i]);
+        } catch (error) {
+          console.warn('Optional neighborhood character failed to load:', others[i], error);
+        }
+      }
+      setStatus('City ready', 100);
+    })();
   } catch (error) {
     console.error('Game startup failed', error);
-    setStatus('LOAD ERROR · ' + (error?.message || 'unknown error'), 100);
+    setStatus('PLAYER LOAD ERROR · ' + (error?.message || 'unknown error'), 100);
     button?.removeAttribute('disabled');
-    notify('The world could not finish loading. Check connection and retry.');
+    notify('The player could not be created. Reload and retry.');
     window.__NY_LOAD_ERROR__ = error?.stack || String(error);
   }
 }
