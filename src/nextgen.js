@@ -228,6 +228,8 @@ function makeSign(text, x, y, z, width = 5.4, rotation = 0) {
 }
 
 let player = null, playerMixer = null, locomotion = null, selectedCharacter = 'Jerry';
+let fallbackRig = null, fallbackWalkPhase = 0;
+const movementVelocity = new THREE.Vector3();
 const npcs = [];
 const npcDialogue = { Jerry: 'What is the deal with the weather today?', George: 'I was in the pool! It was cold!', Elaine: 'Get out! That is unbelievable.', Kramer: 'Giddy up!' };
 let playerPosition = new THREE.Vector3(0, 0, 7);
@@ -290,12 +292,16 @@ function addFallbackPlayer(name) {
   head.position.y = 1.68; head.castShadow = true; group.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.255, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), new THREE.MeshStandardMaterial({ color: name === 'Kramer' ? 0x8a6747 : name === 'George' ? 0x514033 : 0x49352b }));
   hair.position.y = 1.76; hair.castShadow = true; group.add(hair);
+  const legs = [], arms = [];
   for (const side of [-1, 1]) {
+    const legPivot = new THREE.Group(); legPivot.position.set(side * 0.17, 0.62, 0); group.add(legPivot);
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.55, 4, 8), trousers);
-    leg.position.set(side * 0.17, 0.34, 0); leg.castShadow = true; group.add(leg);
+    leg.position.y = -0.28; leg.castShadow = true; legPivot.add(leg); legs.push(legPivot);
+    const armPivot = new THREE.Group(); armPivot.position.set(side * 0.39, 1.2, 0); group.add(armPivot);
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.48, 4, 8), clothes);
-    arm.position.set(side * 0.39, 1.0, 0); arm.rotation.z = side * -0.12; arm.castShadow = true; group.add(arm);
+    arm.position.y = -0.2; arm.rotation.z = side * -0.12; arm.castShadow = true; armPivot.add(arm); arms.push(armPivot);
   }
+  fallbackRig = { body, legs, arms }; movementVelocity.set(0, 0, 0);
   group.position.copy(playerPosition);
   scene.add(group);
   player = group;
@@ -319,6 +325,7 @@ async function addPlayer(name) {
   player = nextPlayer;
   playerMixer = nextMixer;
   locomotion = nextLocomotion;
+  fallbackRig = null;
   window.__NY_SHOWDOWN__.actor = actor;
   selectedCharacter = name;
   const select = document.querySelector('#character-select');
@@ -480,7 +487,7 @@ function updateMovement(dt) {
   const moving = Math.hypot(x, z) > 0.001;
   if (moving) { const len = Math.hypot(x, z); x /= len; z /= len; }
   const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  const speed = running ? 5.6 : 2.4;
+  const speed = running ? 6.2 : 3.15;
   if (inTaxi) {
     taxiSpeed += ((moving ? (keys.has('KeyS') ? -7 : 10) : 0) - taxiSpeed) * Math.min(1, dt * 2.2);
     const steering = (keys.has('KeyA') ? 1 : 0) - (keys.has('KeyD') ? 1 : 0);
@@ -490,10 +497,15 @@ function updateMovement(dt) {
     playerPosition.copy(taxi.position);
     lastTaxiMovement = { moving, speed: taxiSpeed, keys: [...keys], position: playerPosition.toArray() };
   } else {
-    const nextX = playerPosition.x + x * speed * dt;
-    const nextZ = playerPosition.z + z * speed * dt;
+    const response = moving ? 1 - Math.exp(-dt * (running ? 8.5 : 10.5)) : 1 - Math.exp(-dt * 12);
+    movementVelocity.x += (x * speed - movementVelocity.x) * response;
+    movementVelocity.z += (z * speed - movementVelocity.z) * response;
+    const nextX = playerPosition.x + movementVelocity.x * dt;
+    const nextZ = playerPosition.z + movementVelocity.z * dt;
     const blockedX = blocked(nextX, playerPosition.z);
     const blockedZ = blocked(playerPosition.x, nextZ);
+    if (blockedX) movementVelocity.x = 0;
+    if (blockedZ) movementVelocity.z = 0;
     lastMovement = { moving, blockedX, blockedZ, keys: [...keys], before: playerPosition.toArray(), nextX, nextZ };
     if (!blockedX) playerPosition.x = nextX;
     if (!blockedZ) playerPosition.z = nextZ;
@@ -504,6 +516,14 @@ function updateMovement(dt) {
     if (playerPosition.y <= 0) { playerPosition.y = 0; verticalVelocity = 0; onGround = true; }
     player.position.copy(playerPosition);
     if (locomotion) locomotion.speed = moving ? speed : 0;
+  }
+  if (fallbackRig) {
+    const stride = Math.hypot(movementVelocity.x, movementVelocity.z);
+    if (stride > 0.12) fallbackWalkPhase += dt * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 11.5 : 8.2);
+    const swing = stride > 0.12 ? Math.sin(fallbackWalkPhase) * Math.min(0.62, stride * 0.12) : 0;
+    fallbackRig.legs[0].rotation.x = swing; fallbackRig.legs[1].rotation.x = -swing;
+    fallbackRig.arms[0].rotation.x = -swing * 0.72; fallbackRig.arms[1].rotation.x = swing * 0.72;
+    fallbackRig.body.position.y = 0.92 + (stride > 0.12 ? Math.abs(Math.sin(fallbackWalkPhase * 2)) * 0.035 : 0);
   }
   if (playerMixer) { playerMixer.update(dt); window.__NY_SHOWDOWN__.actor?.update?.(dt); }
   for (const npc of npcs) { npc.mixer.update(dt); npc.actor.update?.(dt); }
