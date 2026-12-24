@@ -4,6 +4,9 @@ on:
     branches: [browser-rebuild]
   pull_request:
     branches: [browser-rebuild]
+concurrency:
+  group: browser-game-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
