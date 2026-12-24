@@ -229,9 +229,9 @@ async function buildWorld() {
     placeAsset('dumpster', [13, 0, -23], 1.9, Math.PI);
   }
   if (loaded.has('taxi')) {
-    taxi = placeAsset('taxi', [0, 0, 13], 2.25, 0);
-    placeAsset('taxi', [-7, 0, -2], 2.25, Math.PI);
-    placeAsset('taxi', [8, 0, 54], 2.25, 0);
+    taxi = placeAsset('taxi', [0, 0, 13], 1.45, 0);
+    placeAsset('taxi', [-7, 0, -2], 1.45, Math.PI);
+    placeAsset('taxi', [8, 0, 54], 1.45, 0);
   }
   // A restrained distant skyline provides depth without using repeated toy-like building primitives.
   if (loaded.has('apartmentTower')) {
@@ -338,7 +338,7 @@ window.__NY_SHOWDOWN__ = {
   scene, camera, renderer,
   getPlayerPosition: () => playerPosition.toArray(),
   getCameraPosition: () => camera.position.toArray(),
-  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, character: selectedCharacter }),
+  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player) }),
   actor: null
 };
 
