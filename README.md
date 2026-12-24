@@ -20,7 +20,7 @@ A browser-native third-person 3D New York sandbox built with Babylon.js and Vite
 
 ## Current browser foundation
 - Lightweight title shell lazy-loads the Babylon.js 3D runtime only when the player starts; third-person follow camera, lighting, fog, shadows, and quality scaling.
-- Procedural Manhattan-inspired street grid, building facades, windows, storefront landmarks, parked cars, street trees, and lamps.
+- Procedural Manhattan-inspired street grid, building facades, windows, storefront landmarks, a Central Park recreation area, parked cars, street trees, and lamps.
 - Character selection and original procedural rigs for Jerry, George, Elaine, Kramer, Newman, Frank, Estelle, Morty, Helen, Puddy, Peterman, and the Soup Vendor, with distinctive silhouettes, facial details, walk cycles, passive roaming, and original dialogue.
 - Enterable Monk's Cafe and Jerry's apartment interiors with furnishings.
 - Enterable, drivable city taxis.
