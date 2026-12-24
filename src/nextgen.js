@@ -235,16 +235,38 @@ let fallbackRig = null, fallbackWalkPhase = 0;
 const movementVelocity = new THREE.Vector3();
 const npcs = [];
 const npcDialogue = {
-  Jerry: 'I came out for coffee and somehow I am part of a whole neighborhood situation.',
-  George: 'I had a plan. It was a good plan until everybody started asking questions.',
-  Elaine: 'No, no, no. You cannot just stand there and pretend that is normal.',
-  Kramer: 'I have got an idea. It involves a door, a shortcut, and absolutely no paperwork.',
-  'Street Vendor': 'Hot pretzels, cold drinks. Been on this corner since the morning rush.',
-  'Unhoused New Yorker': 'Morning. I know this block pretty well. Watch the traffic at the next corner.',
-  'Unhoused Neighbor': 'It is a tough stretch out here. Appreciate a little kindness from people passing by.',
-  'Fruit Vendor': 'Fresh fruit, right here. Take an apple for the walk.',
-  'Neighborhood Resident': 'The avenue gets loud, but you learn the rhythm after a while.'
+  Jerry: ['I came out for coffee and somehow I am part of a whole neighborhood situation.','I was working on a bit about apartment life. The neighbors keep giving me material.','I have cereal at home. This coffee was supposed to be a quick stop.'],
+  George: ['I had a plan. It was a good plan until everybody started asking questions.','I know a guy at the Yankees. Well, I know a guy who knows a guy.','I am trying to avoid a commitment. It is becoming a full-time job.'],
+  Elaine: ['No, no, no. You cannot just stand there and pretend that is normal.','I have a meeting uptown. If the cab ever gets here, I might make it.','I am not dancing. That was a private moment and it is over.'],
+  Kramer: ['I have got an idea. It involves a door, a shortcut, and absolutely no paperwork.','You should see the setup I have in my apartment. It is a whole operation.','I know a fellow with a fresh business opportunity. Big potential.'],
+  'Street Vendor': ['Hot pretzels, cold drinks. Been on this corner since the morning rush.','Fresh coffee and pretzels. Keep moving, the avenue is busy today.'],
+  'Unhoused New Yorker': ['Morning. I know this block pretty well. Watch the traffic at the next corner.','A little conversation makes a long day easier. Take care out here.'],
+  'Unhoused Neighbor': ['It is a tough stretch out here. Appreciate a little kindness from people passing by.','I have been around this neighborhood a while. People are what make a block.'],
+  'Fruit Vendor': ['Fresh fruit, right here. Take an apple for the walk.','Good morning. Oranges, apples, bananas. Have a good one.'],
+  'Neighborhood Resident': ['The avenue gets loud, but you learn the rhythm after a while.','I have lived around here long enough to know every delivery truck.']
 };
+let ambientTalkCooldown = 0;
+function dialogueLine(name) {
+  const lines = npcDialogue[name] || ['Hey, how are you?'];
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+function updateAmbientDialogue(dt) {
+  if (!started || !('speechSynthesis' in window)) return;
+  ambientTalkCooldown = Math.max(0, ambientTalkCooldown - dt);
+  if (ambientTalkCooldown > 0 || window.speechSynthesis.speaking) return;
+  for (const npc of npcs) {
+    if (!npcDialogue[npc.name]) continue;
+    if (playerPosition.distanceTo(npc.position) < 10) {
+      npc.ambientTimer = (npc.ambientTimer || 0) + dt;
+      if (npc.ambientTimer > 9) {
+        speakNPC(npc.name, dialogueLine(npc.name));
+        npc.ambientTimer = 0;
+        ambientTalkCooldown = 14;
+        break;
+      }
+    } else npc.ambientTimer = 0;
+  }
+}
 let playerPosition = new THREE.Vector3(0, 0, 7);
 let verticalVelocity = 0, onGround = true, yaw = 0, pitch = 0.24;
 let taxi = null, inTaxi = false, taxiSpeed = 0, trafficCars = [];
@@ -825,7 +847,7 @@ function interact() {
     return;
   }
   const nearbyNpc = nearestNpc();
-  if (nearbyNpc) { const line = npcDialogue[nearbyNpc.name] || 'Hey, how are you?'; notify(nearbyNpc.name + ': “' + line + '”'); speakNPC(nearbyNpc.name, line); return; }
+  if (nearbyNpc) { const line = dialogueLine(nearbyNpc.name); notify(nearbyNpc.name + ': “' + line + '”'); speakNPC(nearbyNpc.name, line); ambientTalkCooldown = 14; return; }
   if (nearestTaxi()) {
     inTaxi = true; gameMode = 'driving'; player.visible = false; canvas.focus(); notify('Taxi unlocked · WASD to drive · E to exit.');
     return;
@@ -896,7 +918,7 @@ function frame() {
     }
     accumulator -= fixedStep;
   }
-  if (started) updateHud();
+  if (started) { updateHud(); updateAmbientDialogue(lastFrameDelta); }
   try { renderer.render(scene, camera); } catch (error) { window.__NY_RENDER_ERROR__ = error?.stack || String(error); console.error('Frame rendering failed:', error); }
 }
 frame();
