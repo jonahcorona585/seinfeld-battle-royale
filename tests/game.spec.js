@@ -85,7 +85,7 @@ test('weapons, building pieces, and taxis are usable', async ({ page }) => {
   await page.keyboard.press('q');
   await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().buildMode)).toBeFalsy();
 
-  const taxi = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions()[10]);
+  const taxi = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions()[5]);
   await page.evaluate(([x, , z]) => window.__NY_SHOWDOWN__.setPlayerPosition(x, z), taxi);
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().vehicle)).toBeTruthy();
