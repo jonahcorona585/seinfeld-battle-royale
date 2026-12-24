@@ -569,7 +569,7 @@ function blockedAt(pos){
   return false;
 }
 function updatePlayer(dt){
-  if(!state.active||state.paused)return;
+  if(!state.active||state.paused||state.inventoryOpen)return;
   if(state.vehicle){
     const v=state.vehicle;
     const throttle=keys.has('KeyW')?1:keys.has('KeyS')?-.55:0;
