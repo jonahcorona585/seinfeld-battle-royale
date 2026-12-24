@@ -36,11 +36,19 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   await expect(page.locator('#inventory-menu')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#inventory-menu')).toBeHidden();
-  await page.evaluate(() => window.__NY_SHOWDOWN__.setPlayerPosition(-40, -27.5));
-  await page.keyboard.press('e');
-  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().interior)).toBe("MONK'S CAFE");
-  await page.keyboard.press('e');
-  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().interior)).toBe(null);
+  const interiors = [
+    [-40, -27.5, "MONK'S CAFE"],
+    [42, 27.5, "JERRY'S APARTMENT"],
+    [-95, 82.5, "BODEGA"],
+    [95, -82.5, "PETERMAN'S"]
+  ];
+  for (const [x, z, name] of interiors) {
+    await page.evaluate(([px, pz]) => window.__NY_SHOWDOWN__.setPlayerPosition(px, pz), [x, z]);
+    await page.keyboard.press('e');
+    await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().interior)).toBe(name);
+    await page.keyboard.press('e');
+    await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().interior)).toBe(null);
+  }
   expect(pageErrors).toEqual([]);
 });
 
