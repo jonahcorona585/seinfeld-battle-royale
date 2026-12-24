@@ -1,0 +1,11 @@
+{
+  "name": "New York Showdown",
+  "short_name": "NY Showdown",
+  "description": "A free-roam 3D New York browser sandbox.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101c2a",
+  "theme_color": "#101c2a",
+  "orientation": "landscape",
+  "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
