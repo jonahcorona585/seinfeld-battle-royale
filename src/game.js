@@ -273,7 +273,7 @@ for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
   const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
 }
 
-const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250};
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250,hasLoadedSave:false};
 const keys=new Set();
 const buildingPieces=[];
 let ghost=null;
@@ -305,7 +305,29 @@ function updateHUD(){
   document.querySelectorAll('.hot-slot').forEach(b=>b.classList.toggle('active',Number(b.dataset.slot)===state.slot));
   const materialCount=document.getElementById('materials-count');if(materialCount)materialCount.textContent=state.materials;
 }
+function loadSave(){
+  try{
+    const saved=JSON.parse(localStorage.getItem('ny-showdown-save')||'null');
+    if(!saved||!Array.isArray(saved.position)||saved.position.length!==3)return;
+    player.root.position.set(Number(saved.position[0])||0,0,Number(saved.position[2])||0);
+    state.yaw=Number(saved.yaw)||0;state.health=Math.max(1,Math.min(100,Number(saved.health)||100));
+    state.shield=Math.max(0,Math.min(100,Number(saved.shield)||50));
+    state.ammo=Math.max(0,Math.min(12,Number(saved.ammo)||12));
+    state.reserve=Math.max(0,Number(saved.reserve)||48);state.materials=Math.max(0,Number(saved.materials)||250);
+    updateHUD();notify('YOUR LAST SESSION HAS BEEN RESTORED');
+  }catch(error){console.warn('Local save could not be read',error);}
+}
+function saveGame(){
+  if(!state.active||state.vehicle||state.interior)return;
+  try{
+    localStorage.setItem('ny-showdown-save',JSON.stringify({
+      position:player.root.position.asArray(),yaw:state.yaw,health:state.health,
+      shield:state.shield,ammo:state.ammo,reserve:state.reserve,materials:state.materials
+    }));
+  }catch(error){console.warn('Local save could not be written',error);}
+}
 function enterGame(){
+  if(!state.hasLoadedSave){loadSave();state.hasLoadedSave=true;}
   state.active=true;state.paused=false;
   document.getElementById('title-screen').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
@@ -587,3 +609,5 @@ window.addEventListener('resize',()=>engine.resize());
 updateHUD();
 
 window.__NY_SHOWDOWN__ = { scene, engine, getPlayerPosition: () => player.root.position.asArray(), getState: () => ({ active: state.active, paused: state.paused, interior: state.interior, vehicle: Boolean(state.vehicle) }) };
+window.setInterval(saveGame,15000);
+window.addEventListener('beforeunload',saveGame);
