@@ -2,6 +2,7 @@ import './style.css';
 
 const startButton=document.getElementById('play-button');
 const loading=document.getElementById('loading-screen');
+window.addEventListener('load',()=>{loading.style.opacity='0';setTimeout(()=>{loading.classList.add('hidden');loading.style.display='none';},750);});
 let gameLoaded=false;
 let loadingGame=false;
 
