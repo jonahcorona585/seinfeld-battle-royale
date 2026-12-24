@@ -137,7 +137,7 @@ createCity();
 
 function buildRoom(name,cx,cz,style){
   const floorMat=style==='cafe'?mats.wood:mats.concrete;
-  makeBox(name+'-floor',[17,.35,15],[cx,.2,cz],floorMat);
+  makeBox(name+'-floor',[17,.35,15],[cx,-.08,cz],floorMat);
   makeBox(name+'-back-wall',[17,7.5,.35],[cx,3.95,cz-7.5],mats.stone);
   makeBox(name+'-left-wall',[.35,7.5,15],[cx-8.5,3.95,cz],mats.stone);
   makeBox(name+'-right-wall',[.35,7.5,15],[cx+8.5,3.95,cz],mats.stone);
