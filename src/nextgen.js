@@ -156,19 +156,19 @@ function notify(message) {
 
 const cast = {
   Jerry: {
-    params: { name: 'Jerry', gender: 1, ageYears: 40, caucasian: 1, muscle: 0.48, weight: 0.42, height: 0.56, hair: 'short02', hairTint: '#3b2b24', outfit: 'male_casualsuit01', outfitTint: '#e6e0d3', shoes: 'shoes01' },
+    params: { name: 'Jerry', seed: 1975, gender: 1, ageYears: 40, caucasian: 1, muscle: 0.48, weight: 0.42, height: 0.56, hair: 'crop_taper', hairTint: '#3b2b24', outfit: 'male_casualsuit01', outfitTint: '#e6e0d3', shoes: 'shoes01' },
     colors: { outfit: '#e5dfd2', shoes: '#34302b' }
   },
   George: {
-    params: { name: 'George', gender: 1, ageYears: 40, caucasian: 1, muscle: 0.32, weight: 0.82, height: 0.42, hair: 'skin_cut', facialHair: 'stubble', outfit: 'male_casualsuit02', outfitTint: '#5d6571', shoes: 'shoes02' },
+    params: { name: 'George', seed: 1959, gender: 1, ageYears: 40, caucasian: 1, muscle: 0.32, weight: 0.82, height: 0.42, hair: 'skin_cut', facialHair: 'stubble', outfit: 'male_casualsuit02', outfitTint: '#5d6571', shoes: 'shoes02' },
     colors: { outfit: '#657184', shoes: '#28282a' }
   },
   Elaine: {
-    params: { name: 'Elaine', gender: 0, ageYears: 35, caucasian: 1, muscle: 0.42, weight: 0.48, height: 0.5, hair: 'toigo_curled_under_bob', hairTint: '#5a3927', outfit: 'female_casualsuit01', outfitTint: '#8b5a43', shoes: 'shoes05' },
+    params: { name: 'Elaine', seed: 1962, gender: 0, ageYears: 35, caucasian: 1, muscle: 0.42, weight: 0.48, height: 0.5, hair: 'bob01', hairTint: '#5a3927', outfit: 'female_casualsuit01', outfitTint: '#8b5a43', shoes: 'shoes05' },
     colors: { outfit: '#8b5a43', shoes: '#332b29' }
   },
   Kramer: {
-    params: { name: 'Kramer', gender: 1, ageYears: 40, caucasian: 1, muscle: 0.44, weight: 0.38, height: 0.62, hair: 'short04', hairTint: '#8a6747', outfit: 'set_street_tee_jeans', shoes: 'sneakers' },
+    params: { name: 'Kramer', seed: 1959, gender: 1, ageYears: 40, caucasian: 1, muscle: 0.44, weight: 0.38, height: 0.62, hair: 'afro01', hairTint: '#8a6747', outfit: 'set_street_tee_jeans', shoes: 'sneakers' },
     colors: { outfit: '#4b5b66', shoes: '#d5d1c6' }
   }
 };
