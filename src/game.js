@@ -19,6 +19,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, antialias: true });
@@ -45,6 +47,21 @@ const shadows = new ShadowGenerator(2048, sun);
 shadows.useBlurExponentialShadowMap = true;
 shadows.blurKernel = 24;
 shadows.bias = 0.0005;
+
+// Cinematic real-time rendering: tone mapping, anti-aliasing and restrained bloom.
+// Keep the pipeline lightweight enough to remain practical in a browser.
+const renderPipeline = new DefaultRenderingPipeline('new-york-cinematic-pipeline', true, scene, [camera]);
+renderPipeline.fxaaEnabled = true;
+renderPipeline.samples = 2;
+renderPipeline.bloomEnabled = true;
+renderPipeline.bloomThreshold = 0.82;
+renderPipeline.bloomWeight = 0.16;
+renderPipeline.bloomKernel = 48;
+renderPipeline.imageProcessingEnabled = true;
+scene.imageProcessingConfiguration.toneMappingEnabled = true;
+scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+scene.imageProcessingConfiguration.exposure = 1.08;
+scene.imageProcessingConfiguration.contrast = 1.12;
 
 const mats = {};
 function mat(name, color, roughness=0.85, metallic=0) {
