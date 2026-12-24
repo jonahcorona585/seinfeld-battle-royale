@@ -11,11 +11,16 @@ async function waitForRuntime(page) {
 async function enterCity(page, character = 'Jerry') {
   await page.goto('/');
   await waitForRuntime(page);
-  await page.waitForFunction(() => window.__NY_SHOWDOWN__?.getState().ready, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__NY_SHOWDOWN__?.getState().ready || Boolean(window.__NY_LOAD_ERROR__), null, { timeout: 90000 });
+  const worldError = await page.evaluate(() => window.__NY_LOAD_ERROR__ || null);
+  if (worldError) throw new Error(worldError);
   await expect(page.locator('#title-screen')).toBeVisible();
   await page.locator('#character-select').selectOption(character);
   await page.locator('#enter-world').click();
-  await expect(page.locator('#hud')).toBeVisible({ timeout: 90000 });
+  await page.waitForFunction(() => !document.querySelector('#hud')?.classList.contains('hidden') || Boolean(window.__NY_LOAD_ERROR__), null, { timeout: 90000 });
+  const startError = await page.evaluate(() => window.__NY_LOAD_ERROR__ || null);
+  if (startError) throw new Error(startError);
+  await expect(page.locator('#hud')).toBeVisible();
   await page.waitForFunction(() => window.__NY_SHOWDOWN__?.getState().ready && window.__NY_SHOWDOWN__?.getState().playerLoaded, null, { timeout: 90000 });
 }
 
