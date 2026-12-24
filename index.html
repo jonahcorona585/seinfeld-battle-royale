@@ -2,51 +2,37 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#101c2a" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <meta name="description" content="A free-roam 3D New York sandbox adventure." />
-  <title>Seinfeld: New York — Free Roam</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#111923" />
+  <meta name="description" content="A Seinfeld-inspired, third-person New York free-roam game." />
+  <title>New York — Free Roam</title>
 </head>
 <body>
-  <div id="game-root">
-    <canvas id="renderCanvas" aria-label="3D game view"></canvas>
-    <div id="loading-screen"><div class="loading-mark">NY</div><div class="loading-title">SEINFELD: NEW YORK</div><div class="loading-sub">BUILDING THE CITY</div><div class="loading-track"><i></i></div></div>
-    <div id="title-screen" class="screen">
-      <div class="title-backdrop"></div>
-      <div class="title-content">
-        <div class="eyebrow">A SEINFELD-INSPIRED NEW YORK FREE-ROAM EXPERIENCE</div>
-        <h1>SEINFELD<br><span>NEW YORK</span></h1>
-        <p>The city is your playground. Every block has a story.</p>
-        <div class="character-pick"><label for="character-select">CHOOSE YOUR CHARACTER</label><select id="character-select"><option>Jerry</option><option>George</option><option>Elaine</option><option>Kramer</option><option>Newman</option><option>Puddy</option><option>Peterman</option><option>Frank</option><option>Estelle</option><option>Morty</option><option>Helen</option><option>Soup Vendor</option></select></div>
-        <button id="play-button" class="primary-button">ENTER THE CITY <b>→</b></button>
-        <div class="title-foot">SOLO SANDBOX <span>•</span> NO STORM <span>•</span> NO OBJECTIVES</div>
+  <main id="game-root">
+    <canvas id="renderCanvas" aria-label="3D New York game world"></canvas>
+    <section id="loading-screen"><div class="loading-brand">NEW YORK</div><div class="loading-status" id="loading-status">Preparing the city</div><div class="loading-track"><i id="loading-progress"></i></div></section>
+    <section id="title-screen">
+      <div class="title-copy">
+        <div class="eyebrow">A SEINFELD-INSPIRED CITY SANDBOX</div>
+        <h1>NEW<br><span>YORK.</span></h1>
+        <p>Walk the streets. Meet familiar faces. Take a cab. Make the city yours.</p>
+        <label for="character-select">PLAY AS</label>
+        <select id="character-select"><option>Jerry</option><option>George</option><option>Elaine</option><option>Kramer</option></select>
+        <button id="enter-world">ENTER THE CITY <span>↗</span></button>
+        <div class="title-foot">THIRD PERSON · OPEN CITY · NO STORM · NO OBJECTIVES</div>
       </div>
-    </div>
-    <div id="hud" class="hidden">
-      <div class="hud-top-left"><div class="brand-chip"><span class="brand-dot"></span> NYC <b>FREE ROAM</b></div><div class="location-chip" id="location-label">MIDTOWN</div><div class="location-chip resource-chip">MATERIALS <b id="materials-count">250</b></div></div>
-      <div class="hud-top-right"><div class="clock-chip" id="clock-label">12:00 PM</div><div id="minimap-wrap" class="minimap-wrap"><canvas id="minimap" width="160" height="160"></canvas></div><button class="icon-button" id="settings-button" aria-label="Settings">⚙</button></div>
-      <div class="crosshair"><i></i><i></i></div>
-      <div class="hud-bottom-left">
-        <div class="vital-row"><span>VITALITY</span><b id="health-value">100</b></div>
-        <div class="vital-track"><i id="health-fill"></i></div>
-        <div class="vital-row shield-row"><span>SHIELD</span><b id="shield-value">50</b></div>
-        <div class="vital-track shield-track"><i id="shield-fill"></i></div>
-      </div>
-      <div class="hud-bottom-center"><div class="control-hint">WASD <span>MOVE</span> &nbsp; SHIFT <span>SPRINT</span> &nbsp; SPACE <span>JUMP</span> &nbsp; E <span>INTERACT</span> &nbsp; F <span>EDIT</span> &nbsp; I <span>INVENTORY</span> &nbsp; M <span>MAP</span></div></div>
-      <div class="hud-bottom-right"><div class="weapon-card"><div class="weapon-icon">⌁</div><div><small>EQUIPPED</small><strong id="weapon-name">CITY PISTOL</strong></div><div class="ammo"><b id="ammo-count">12</b><small>/ 48</small></div></div><div class="hotbar" id="hotbar"><button class="hot-slot active" data-slot="1"><small>1</small>⌁</button><button class="hot-slot" data-slot="2"><small>2</small>▱</button><button class="hot-slot" data-slot="3"><small>3</small>▰</button><button class="hot-slot" data-slot="4"><small>4</small>▧</button><button class="hot-slot" data-slot="5"><small>5</small>✚</button></div></div>
-      <div id="toast" class="toast"></div>
-      <div id="touch-controls" class="touch-controls hidden"><div id="move-stick" class="move-stick"><i></i></div><div class="touch-actions"><button id="touch-jump">JUMP</button><button id="touch-sprint">RUN</button><button id="touch-fire">FIRE</button><button id="touch-interact">USE</button></div></div>
-      <div id="interaction-prompt" class="interaction-prompt hidden">E &nbsp; INTERACT</div>
-      <div id="dialogue-panel" class="dialogue-panel hidden"><div class="eyebrow">NEW YORK NEIGHBORHOOD</div><strong id="dialogue-name">JERRY</strong><p id="dialogue-line"></p><button id="dialogue-close">CONTINUE</button></div>
-      <div id="build-label" class="build-label hidden">BUILD MODE <span>Q TO EXIT</span> · LEFT CLICK PLACE · R ROTATE</div>
-      <div id="pause-menu" class="overlay hidden"><div class="menu-panel"><div class="eyebrow">NEW YORK SHOWDOWN</div><h2>PAUSED</h2><button id="resume-button" class="primary-button">RESUME</button><button id="restart-button" class="secondary-button">RESTART SESSION</button><div class="menu-note">ESC TO RETURN TO THE CITY</div></div></div>
-      <div id="inventory-menu" class="overlay hidden"><div class="menu-panel inventory-panel"><div class="eyebrow">YOUR LOADOUT</div><h2>INVENTORY</h2><div id="inventory-items" class="inventory-items"></div><button id="close-inventory" class="primary-button">BACK TO CITY</button></div></div>
-      <div id="settings-menu" class="overlay hidden"><div class="menu-panel"><div class="eyebrow">PREFERENCES</div><h2>SETTINGS</h2><label class="setting-row">Mouse sensitivity <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1"></label><label class="setting-row">Sound volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="0.55"></label><label class="setting-row">Graphics quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Performance</option></select></label><button id="close-settings" class="primary-button">DONE</button></div></div>
-    </div>
-  </div>
+      <div class="title-meta">MANHATTAN / NEW YORK CITY<br>FREE ROAM EXPERIENCE</div>
+    </section>
+    <section id="hud" class="hidden">
+      <div class="hud-brand">NYC <span>FREE ROAM</span></div>
+      <div class="hud-center"><i></i><i></i></div>
+      <div class="hud-right"><span id="location-label">MANHATTAN</span><b id="mode-label">FREE ROAM</b></div>
+      <div class="hud-bottom"><span id="interaction-hint">WASD MOVE · SHIFT RUN · SPACE JUMP</span><button id="interact-button">E&nbsp; INTERACT</button></div>
+    </section>
+    <div id="toast" role="status"></div>
+    <div id="touch-pad" aria-hidden="true"></div>
+    <div id="touch-actions"><button id="jump-button">JUMP</button></div>
+  </main>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
