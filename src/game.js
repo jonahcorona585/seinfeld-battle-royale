@@ -273,7 +273,7 @@ for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
   const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
 }
 
-const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,shotgunAmmo:6,shotgunReserve:24,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250,hasLoadedSave:false,audioVolume:.55,stepTimer:0};
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,shotgunAmmo:6,shotgunReserve:24,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250,hasLoadedSave:false,audioVolume:.55,stepTimer:0,inventoryOpen:false};
 let audioContext=null,masterGain=null;
 function initAudio(){
   if(audioContext){if(audioContext.state==='suspended')audioContext.resume();return;}
@@ -344,6 +344,24 @@ function saveGame(){
     }));
   }catch(error){console.warn('Local save could not be written',error);}
 }
+function updateInventory(){
+  const rows=[
+    ['⌁','CITY PISTOL',state.ammo+' / '+state.reserve+' AMMO'],
+    ['▱','TACTICAL SHOTGUN',state.shotgunAmmo+' / '+state.shotgunReserve+' SHELLS'],
+    ['▰','BUILDING WALL','HOTBAR SLOT 3'],
+    ['▧','BUILDING RAMP','HOTBAR SLOT 4'],
+    ['✚','SUPPLY KIT','HOTBAR SLOT 5'],
+    ['◆','BUILD MATERIALS',state.materials+' UNITS']
+  ];
+  document.getElementById('inventory-items').innerHTML=rows.map(row=>'<div class="inventory-item"><div class="inventory-icon">'+row[0]+'</div><div><b>'+row[1]+'</b><small>'+row[2]+'</small></div></div>').join('');
+}
+function toggleInventory(){
+  state.inventoryOpen=!state.inventoryOpen;
+  document.getElementById('inventory-menu').classList.toggle('hidden',!state.inventoryOpen);
+  if(state.inventoryOpen){updateInventory();document.exitPointerLock?.();}
+  else if(state.active&&!state.paused)canvas.requestPointerLock?.();
+}
+document.getElementById('close-inventory').addEventListener('click',toggleInventory);
 function enterGame(){
   initAudio();playSfx('enter');
   if(!state.hasLoadedSave){loadSave();state.hasLoadedSave=true;}
@@ -364,17 +382,19 @@ document.getElementById('close-settings').addEventListener('click',()=>{document
 document.getElementById('sensitivity').addEventListener('input',e=>state.sensitivity=Number(e.target.value));
 document.getElementById('audio-volume').addEventListener('input',e=>{state.audioVolume=Number(e.target.value);if(masterGain)masterGain.gain.value=state.audioVolume;});
 document.getElementById('quality').addEventListener('change',e=>{engine.setHardwareScalingLevel(e.target.value==='high'?1:e.target.value==='medium'?1.35:1.8);});
-document.addEventListener('pointerlockchange',()=>{if(state.active&&!state.paused&&document.pointerLockElement!==canvas){state.paused=true;document.getElementById('pause-menu').classList.remove('hidden');}});
+document.addEventListener('pointerlockchange',()=>{if(state.active&&!state.paused&&!state.inventoryOpen&&document.pointerLockElement!==canvas){state.paused=true;document.getElementById('pause-menu').classList.remove('hidden');}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas||!state.active||state.paused)return;state.yaw+=e.movementX*.0022*state.sensitivity;state.pitch=Math.max(-.15,Math.min(.62,state.pitch+e.movementY*.0018*state.sensitivity));});
 window.addEventListener('keydown',e=>{
   keys.add(e.code);
   if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+  if(e.code==='Escape'&&state.inventoryOpen){toggleInventory();return;}
   if(e.code==='Escape'&&state.active&&!state.paused){pauseGame();return;}
   if(e.code==='KeyQ'&&state.active){toggleBuild();return;}
   if(e.code==='KeyF'&&state.active){editNearestBuild();return;}
   if(e.code==='KeyR'&&state.active){if(state.buildMode)state.buildRotation+=Math.PI/2;else reload();return;}
   if(e.code==='KeyE'&&state.active)interact();
   if(e.code==='KeyM'&&state.active)document.getElementById('minimap-wrap').classList.toggle('expanded');
+  if(e.code==='KeyI'&&state.active)toggleInventory();
   if(/^Digit[1-5]$/.test(e.code)){selectSlot(Number(e.code.slice(-1)));}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
