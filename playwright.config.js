@@ -8,8 +8,7 @@ export default defineConfig({
     baseURL: externalBaseURL || 'http://127.0.0.1:4173',
     headless: true,
     launchOptions: {
-      channel: 'chrome',
-      args: ['--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=swiftshader']
+        args: ['--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=swiftshader']
     }
   },
   webServer: externalBaseURL ? undefined : {
