@@ -429,6 +429,17 @@ function interact() {
     notify('Back outside on the Manhattan street.');
     return;
   }
+  if (inTaxi) {
+    inTaxi = false;
+    gameMode = 'on-foot';
+    player.visible = true;
+    taxiSpeed = 0;
+    playerPosition.copy(taxi.position);
+    player.position.copy(playerPosition);
+    canvas.focus();
+    notify('Exited taxi.');
+    return;
+  }
   const nearbyNpc = nearestNpc();
   if (nearbyNpc) { notify(nearbyNpc.name + ': “' + (npcDialogue[nearbyNpc.name] || 'Hey, how are you?') + '”'); return; }
   if (nearestTaxi()) {
