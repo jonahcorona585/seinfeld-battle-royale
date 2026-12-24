@@ -1,17 +1,29 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 
 const canvas = document.querySelector('#renderCanvas');
+const isMobile = matchMedia('(max-width: 700px)').matches;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9eb6c4);
+scene.background = null;
 scene.environmentIntensity = 1.18;
-scene.fog = new THREE.FogExp2(0x9eb6c4, 0.0028);
+scene.fog = new THREE.FogExp2(0x9eb6c4, 0.0015);
+const sky = new Sky();
+sky.scale.setScalar(450000);
+const skyUniforms = sky.material.uniforms;
+skyUniforms['turbidity'].value = 8;
+skyUniforms['rayleigh'].value = 2.1;
+skyUniforms['mieCoefficient'].value = 0.004;
+skyUniforms['mieDirectionalG'].value = 0.82;
+const sunDirection = new THREE.Vector3(-0.48, 0.76, -0.34).normalize();
+skyUniforms['sunPosition'].value.copy(sunDirection);
+scene.add(sky);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 650);
 camera.position.set(0, 4.2, -9);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 1.65));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -22,9 +34,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const hemi = new THREE.HemisphereLight(0xdcecff, 0x33343a, 1.25);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe4c2, 3.1);
-sun.position.set(-65, 95, -35);
+sun.position.copy(sunDirection).multiplyScalar(120);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
 sun.shadow.camera.left = -95; sun.shadow.camera.right = 95;
 sun.shadow.camera.top = 95; sun.shadow.camera.bottom = -95;
 sun.shadow.bias = -0.00018;
@@ -46,7 +58,15 @@ const ASSETS = {
   storefront: 'https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f',
   cityBuilding: 'https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed',
   taxi: 'https://cdn.mint.gg/owned-artifacts/ba29b4e7915f2f217cc8167fdc081b1a31bd33a219c5cbf4f1bf09e3f4d97264',
-  dumpster: 'https://cdn.mint.gg/owned-artifacts/ff1b25abc37cfe440878de4a4a06695f2f9c311c59664eb63d0ebc66a59f9b96'
+  dumpster: 'https://cdn.mint.gg/owned-artifacts/ff1b25abc37cfe440878de4a4a06695f2f9c311c59664eb63d0ebc66a59f9b96',
+  brownstone: 'https://cdn.mint.gg/owned-artifacts/18ae1072d6ae17042216d3c05103222e0872c47f49acddba6a7070d4870ae250',
+  nycBuilding: 'https://cdn.mint.gg/owned-artifacts/d3bd550b20db24b164ee55b184ad4f99bcd696eb2b3b4254844e94b5ccbd6201',
+  streetLamp: 'https://mint.gg/examples/library-imports/cast-iron-street-lamp.glb',
+  trafficLight: 'https://cdn.mint.gg/owned-artifacts/2dcada134240a1f62ace0fb69f7ab27b3aed9dde77cdc9d6d7a33939144a94f8',
+  hydrant: 'https://mint.gg/examples/library-imports/street-fire-hydrant.glb',
+  newsstand: 'https://cdn.mint.gg/owned-artifacts/577bba60668d0f730cfa98c208c4d0ffb55c20e4ec0cfbd08afedc610b10058f',
+  cafeInterior: 'https://cdn.mint.gg/owned-artifacts/74f00ba373f7cb2bd3c018b7b4576889e60d43d066f27a97694562eb0d91fce2',
+  apartmentInterior: 'https://cdn.mint.gg/owned-artifacts/24669d3bf37b94952aa3c6b4116bc44a13a0056e7d755aec6e33d946967569b8'
 };
 
 const asphaltCanvas = document.createElement('canvas');
@@ -82,10 +102,10 @@ function laneMark(x, z, w = 3.1, d = 0.13) {
 }
 // A broad Manhattan avenue and two cross streets. Geometry is limited to infrastructure;
 // all recognizable architecture, vehicles and street props are loaded as authored GLBs.
-slab(260, 7, 0, -13.1, concrete, 0.03);
-slab(260, 7, 0, 13.1, concrete, 0.03);
-slab(7, 260, -53, 0, concrete, 0.03);
-slab(7, 260, 53, 0, concrete, 0.03);
+slab(7, 260, -13.1, 0, concrete, 0.03);
+slab(7, 260, 13.1, 0, concrete, 0.03);
+slab(260, 7, 0, -66, concrete, 0.03);
+slab(260, 7, 0, 66, concrete, 0.03);
 for (let z = -118; z <= 118; z += 12) {
   laneMark(-4.7, z); laneMark(4.7, z);
 }
@@ -124,7 +144,7 @@ function placeAsset(key, position, targetHeight, rotation = 0, label = '') {
   if (label) colliders.push({ minX: bounds.min.x - 0.8, maxX: bounds.max.x + 0.8, minZ: bounds.min.z - 0.8, maxZ: bounds.max.z + 0.8, label });
   return object;
 }
-function makeSign(text, x, y, z, width = 5.4) {
+function makeSign(text, x, y, z, width = 5.4, rotation = 0) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#17252c'; ctx.fillRect(0, 0, c.width, c.height);
@@ -134,7 +154,7 @@ function makeSign(text, x, y, z, width = 5.4) {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72, side: THREE.DoubleSide });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 0.25), mat);
-  sign.position.set(x, y, z); scene.add(sign); return sign;
+  sign.position.set(x, y, z); sign.rotation.y = rotation; scene.add(sign); return sign;
 }
 
 let player = null, playerMixer = null, locomotion = null, selectedCharacter = 'Jerry';
@@ -142,7 +162,9 @@ const npcs = [];
 const npcDialogue = { Jerry: 'What is the deal with the weather today?', George: 'I was in the pool! It was cold!', Elaine: 'Get out! That is unbelievable.', Kramer: 'Giddy up!' };
 let playerPosition = new THREE.Vector3(0, 0, 7);
 let verticalVelocity = 0, onGround = true, yaw = 0, pitch = 0.24;
-let taxi = null, inTaxi = false, taxiSpeed = 0;
+let taxi = null, inTaxi = false, taxiSpeed = 0, trafficCars = [];
+let currentInterior = null;
+const exteriorReturn = new THREE.Vector3();
 const keys = new Set();
 const clock = new THREE.Clock();
 let started = false, worldReady = false, gameMode = 'on-foot';
@@ -184,7 +206,7 @@ async function buildCharacter(name, detail = 'high', animations = ['idle', 'walk
 }
 async function addPlayer(name) {
   if (player) { scene.remove(player); playerMixer?.stopAllAction(); player.dispose?.(); }
-  const actor = await buildCharacter(name, 'high');
+  const actor = await buildCharacter(name, isMobile ? 'medium' : 'high');
   player = actor.scene;
   player.scale.setScalar(1);
   player.position.copy(playerPosition);
@@ -204,7 +226,7 @@ async function addNPC(name, position) {
   const model = actor.scene;
   model.position.set(position[0], 0, position[2]);
   model.rotation.y = position[3] ?? Math.PI;
-  model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  model.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
   scene.add(model);
   const mixer = new THREE.AnimationMixer(model);
   const idle = actor.clip('idle');
@@ -212,7 +234,7 @@ async function addNPC(name, position) {
   npcs.push({ name, actor, model, mixer, position: new THREE.Vector3(position[0], 0, position[2]) });
 }
 function nearestNpc() {
-  if (!player || inTaxi) return null;
+  if (!player || inTaxi || currentInterior) return null;
   let nearest = null, best = 3.8;
   for (const npc of npcs) {
     const d = playerPosition.distanceTo(npc.position);
@@ -223,46 +245,71 @@ function nearestNpc() {
 
 async function buildWorld() {
   setStatus('Loading authored New York assets', 10);
-  const keysToLoad = ['cityBlock', 'apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster'];
+  const keysToLoad = ['cityBlock', 'apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'nycBuilding', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior', 'apartmentInterior'];
   const results = await Promise.allSettled(keysToLoad.map(loadAsset));
   const loaded = new Set(results.flatMap((r, i) => r.status === 'fulfilled' ? [keysToLoad[i]] : []));
-  const required = ['storefront', 'cityBuilding', 'taxi', 'dumpster'];
+  const required = ['storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone'];
   const missing = required.filter(key => !loaded.has(key));
   if (missing.length) throw new Error('Required authored 3D assets failed to load: ' + missing.join(', '));
-  if (loaded.has('storefront')) {
-    placeAsset('storefront', [0, 0, -31], 8.2, 0, 'Monk’s Cafe');
-    placeAsset('storefront', [20, 0, -31], 8.2, 0, 'storefront');
-    makeSign("MONK'S CAFE", 0, 4.5, -27.15, 5.4);
-  }
-  if (loaded.has('cityBuilding')) {
-    placeAsset('cityBuilding', [-22, 0, -31], 17, 0, 'apartment');
-    placeAsset('cityBuilding', [24, 0, 34], 17, Math.PI, 'apartment');
-  }
-  if (loaded.has('apartmentTower')) placeAsset('apartmentTower', [48, 0, -48], 38, 0, 'tower');
+
+  // The playable avenue is framed by authored storefronts, brownstones and apartment facades.
+  placeAsset('storefront', [-24, 0, 35], 8.2, Math.PI / 2, 'Monk’s Cafe');
+  placeAsset('storefront', [-24, 0, 55], 8.2, Math.PI / 2, 'storefront');
+  makeSign("MONK'S CAFE", -16.2, 4.5, 35, 5.4, Math.PI / 2);
+  placeAsset('brownstone', [24, 0, 35], 18.5, -Math.PI / 2, 'brownstone');
+  placeAsset('brownstone', [24, 0, 55], 18.5, -Math.PI / 2, 'brownstone');
+  makeSign("JERRY'S APT", 16.2, 4.8, 35, 5.1, -Math.PI / 2);
+  placeAsset('cityBuilding', [-24, 0, 75], 17, Math.PI / 2, 'apartment');
+  placeAsset('cityBuilding', [24, 0, 75], 17, -Math.PI / 2, 'apartment');
+  if (loaded.has('nycBuilding')) placeAsset('nycBuilding', [-56, 0, 92], 35, 0, 'NYC landmark');
+  if (loaded.has('apartmentTower')) placeAsset('apartmentTower', [56, 0, 92], 38, 0, 'tower');
   if (loaded.has('cityBlock')) {
-    placeAsset('cityBlock', [-52, 0, 28], 22, Math.PI / 2, 'city block');
-    placeAsset('cityBlock', [60, 0, 28], 22, -Math.PI / 2, 'city block');
+    placeAsset('cityBlock', [-78, 0, 62], 22, Math.PI / 2, 'city block');
+    placeAsset('cityBlock', [78, 0, 62], 22, -Math.PI / 2, 'city block');
   }
-  if (loaded.has('dumpster')) {
-    placeAsset('dumpster', [-13, 0, -23], 1.9, 0);
-    placeAsset('dumpster', [13, 0, -23], 1.9, Math.PI);
+
+  // Cutaway interiors are real 3D sets, entered through the corresponding street doors.
+  if (loaded.has('cafeInterior')) {
+    placeAsset('cafeInterior', [-10, 0, 100], 8.5, 0);
+    makeSign("MONK'S CAFE", -10, 4.8, 92.5, 4.5);
   }
-  if (loaded.has('taxi')) {
-    taxi = placeAsset('taxi', [0, 0, 13], 1.45, 0);
-    placeAsset('taxi', [-7, 0, -2], 1.45, Math.PI);
-    placeAsset('taxi', [8, 0, 54], 1.45, 0);
+  if (loaded.has('apartmentInterior')) {
+    placeAsset('apartmentInterior', [20, 0, 100], 8.5, 0);
+    makeSign("JERRY'S APARTMENT", 20, 4.8, 92.5, 4.5);
   }
-  // A restrained distant skyline provides depth without using repeated toy-like building primitives.
+
+  placeAsset('dumpster', [-13, 0, 44], 1.9, 0);
+  placeAsset('dumpster', [13, 0, 44], 1.9, Math.PI);
+  taxi = placeAsset('taxi', [0, 0, 13], 1.45, 0);
+  trafficCars = [];
+  const trafficA = placeAsset('taxi', [-4.7, 0, -45], 1.45, 0);
+  const trafficB = placeAsset('taxi', [4.7, 0, 90], 1.45, Math.PI);
+  if (trafficA) trafficCars.push({ object: trafficA, speed: 3.8 });
+  if (trafficB) trafficCars.push({ object: trafficB, speed: -4.4 });
+
+  if (loaded.has('streetLamp')) {
+    for (const z of [-25, 15, 55, 95]) {
+      placeAsset('streetLamp', [-13.7, 0, z], 3.8, 0);
+      placeAsset('streetLamp', [13.7, 0, z], 3.8, Math.PI);
+    }
+  }
+  if (loaded.has('hydrant')) {
+    for (const [x, z] of [[-11.8, 25], [11.8, 65], [-11.8, 100]]) placeAsset('hydrant', [x, 0, z], 1.2, 0);
+  }
+  if (loaded.has('trafficLight')) placeAsset('trafficLight', [10.5, 0, 53], 3.8, 0);
+  if (loaded.has('newsstand')) placeAsset('newsstand', [-10.5, 0, 20], 2.9, 0);
+
+  // A distant skyline gives the avenue a Manhattan horizon.
   if (loaded.has('apartmentTower')) {
     for (let i = 0; i < 6; i++) {
-      const obj = placeAsset('apartmentTower', [-95 + i * 38, 0, -112], 48 + (i % 3) * 10, (i % 2) * Math.PI, '');
+      const obj = placeAsset('apartmentTower', [-95 + i * 38, 0, 120], 46 + (i % 3) * 8, (i % 2) * Math.PI, '');
       if (obj) obj.traverse(m => { if (m.isMesh) m.castShadow = false; });
     }
   }
   if (results.some(r => r.status === 'rejected')) {
-    console.warn('Some authored assets could not be loaded', results.filter(r => r.status === 'rejected'));
+    console.warn('Optional authored assets could not be loaded', results.filter(r => r.status === 'rejected'));
   }
-  setStatus('Preparing real-time lighting', 48);
+  setStatus('Preparing city lighting', 48);
   try {
     const hdr = await new RGBELoader().loadAsync('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/urban_street_01_2k.hdr');
     hdr.mapping = THREE.EquirectangularReflectionMapping;
@@ -288,7 +335,7 @@ function updateMovement(dt) {
   const moving = Math.hypot(x, z) > 0.001;
   if (moving) { const len = Math.hypot(x, z); x /= len; z /= len; }
   const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  const speed = running ? 7.2 : 4.2;
+  const speed = running ? 5.6 : 2.4;
   if (inTaxi) {
     taxiSpeed += ((moving ? (keys.has('KeyS') ? -7 : 10) : 0) - taxiSpeed) * Math.min(1, dt * 2.2);
     const steering = (keys.has('KeyA') ? 1 : 0) - (keys.has('KeyD') ? 1 : 0);
@@ -326,15 +373,17 @@ function updateCamera(dt) {
   camera.lookAt(target);
 }
 function nearestTaxi() {
-  if (!taxi || inTaxi) return false;
+  if (!taxi || inTaxi || currentInterior) return false;
   return playerPosition.distanceTo(taxi.position) < 5.2;
 }
 function interact() {
   if (!started) return;
-  if (inTaxi) {
-    inTaxi = false; gameMode = 'on-foot'; player.visible = true;
-    playerPosition.set(taxi.position.x + 2.2, 0, taxi.position.z);
-    player.position.copy(playerPosition); taxiSpeed = 0; notify('You stepped out of the cab.');
+  if (currentInterior) {
+    playerPosition.copy(exteriorReturn);
+    player.position.copy(playerPosition);
+    const name = currentInterior === 'monks' ? "Monk's Cafe" : "Jerry's apartment";
+    currentInterior = null;
+    notify('Back outside on the Manhattan street.');
     return;
   }
   const nearbyNpc = nearestNpc();
@@ -343,13 +392,27 @@ function interact() {
     inTaxi = true; gameMode = 'driving'; player.visible = false; notify('Taxi unlocked · WASD to drive · E to exit.');
     return;
   }
-  if (Math.abs(playerPosition.z + 27) < 8 && Math.abs(playerPosition.x) < 14) {
-    notify("Monk's Cafe · Open for business.");
-  } else notify('Nothing to interact with here.');
+  if (assetGroups.cafeInterior && Math.abs(playerPosition.x + 16) < 6 && Math.abs(playerPosition.z - 35) < 10) {
+    exteriorReturn.copy(playerPosition);
+    currentInterior = 'monks';
+    playerPosition.set(-10, 0, 100);
+    player.position.copy(playerPosition);
+    notify("Welcome to Monk's Cafe · Press E to leave.");
+    return;
+  }
+  if (assetGroups.apartmentInterior && Math.abs(playerPosition.x - 16) < 6 && Math.abs(playerPosition.z - 35) < 10) {
+    exteriorReturn.copy(playerPosition);
+    currentInterior = 'jerry';
+    playerPosition.set(20, 0, 100);
+    player.position.copy(playerPosition);
+    notify("Jerry's apartment · Press E to leave.");
+    return;
+  }
+  notify('Explore the block and meet the neighborhood.');
 }
 function updateHud() {
   const label = document.querySelector('#location-label');
-  if (label) label.textContent = playerPosition.z < -20 ? "UPPER WEST SIDE" : playerPosition.z > 28 ? "MIDTOWN" : "MANHATTAN";
+  if (label) label.textContent = currentInterior === 'monks' ? "MONK'S CAFE" : currentInterior === 'jerry' ? "JERRY'S APARTMENT" : playerPosition.z > 28 ? "UPPER WEST SIDE" : "MANHATTAN";
   const mode = document.querySelector('#mode-label');
   if (mode) mode.textContent = inTaxi ? 'DRIVING' : 'FREE ROAM';
   const hint = document.querySelector('#interaction-hint');
@@ -360,19 +423,31 @@ window.__NY_SHOWDOWN__ = {
   scene, camera, renderer,
   getPlayerPosition: () => playerPosition.toArray(),
   getCameraPosition: () => camera.position.toArray(),
-  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length }),
+  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, interior: currentInterior, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length }),
   actor: null
 };
 
-let lastFrame = 0;
+let accumulator = 0;
+function updateTraffic(dt) {
+  for (const car of trafficCars) {
+    car.object.position.z += car.speed * dt;
+    if (car.object.position.z > 124) car.object.position.z = -124;
+    if (car.object.position.z < -124) car.object.position.z = 124;
+  }
+}
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.04);
-  if (started) {
-    updateMovement(dt);
-    updateCamera(dt);
-    updateHud();
+  accumulator += Math.min(clock.getDelta(), 0.25);
+  const fixedStep = 1 / 60;
+  while (accumulator >= fixedStep) {
+    if (started) {
+      updateMovement(fixedStep);
+      updateCamera(fixedStep);
+      updateTraffic(fixedStep);
+    }
+    accumulator -= fixedStep;
   }
+  if (started) updateHud();
   renderer.render(scene, camera);
 }
 frame();
@@ -466,6 +541,6 @@ document.querySelector('#jump-button')?.addEventListener('click', () => { if (on
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 1.65));
 });
 
