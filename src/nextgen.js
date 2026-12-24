@@ -594,8 +594,9 @@ worldPromise.then(() => {
   requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
 }).catch(error => {
   window.__NY_LOAD_ERROR__ = error?.stack || String(error);
-  setStatus('CITY ASSET LOAD FAILED', 100);
-  console.error('The authored city could not be loaded', error);
+  setStatus('CITY PARTIALLY LOADED · CONTINUE TO PLAY', 100);
+  console.error('The authored city could not be fully loaded; keeping the playable fallback world available.', error);
+  requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
 });
 
 async function startGame() {
@@ -606,7 +607,9 @@ async function startGame() {
   setStatus('Preparing your character', 55);
   try {
     // A missing optional city asset must never trap the player on the title screen.
-    await worldPromise;
+    await worldPromise.catch(error => {
+      console.warn('Continuing with the available city geometry after a world-load error:', error);
+    });
     const chosen = document.querySelector('#character-select')?.value || 'Jerry';
     setStatus('Creating your character', 55);
     await addPlayer(chosen);
