@@ -11,6 +11,7 @@ async function waitForRuntime(page) {
 async function enterCity(page, character = 'Jerry') {
   await page.goto('/');
   await waitForRuntime(page);
+  await page.waitForFunction(() => window.__NY_SHOWDOWN__?.getState().ready, null, { timeout: 90000 });
   await expect(page.locator('#title-screen')).toBeVisible();
   await page.locator('#character-select').selectOption(character);
   await page.locator('#enter-world').click();
