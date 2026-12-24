@@ -27,7 +27,9 @@ test('new runtime opens the city with an authored 3D character', async ({ page }
   expect(state.ready).toBeTruthy();
   expect(state.playerLoaded).toBeTruthy();
   expect(state.character).toBe('Kramer');
-  expect(state.assets.length).toBeGreaterThan(0);
+  expect(state.assets.length).toBeGreaterThanOrEqual(4);
+  expect(state.npcCount).toBe(3);
+  await page.screenshot({ path: 'test-results/city-scene.png' });
   expect(await page.locator('#title-screen').evaluate(el => getComputedStyle(el).visibility)).toBe('hidden');
   expect(await page.locator('#hud').isVisible()).toBeTruthy();
   expect(errors).toEqual([]);
