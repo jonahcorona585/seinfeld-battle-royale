@@ -107,7 +107,7 @@ const concrete = new THREE.MeshStandardMaterial({ color: 0x777a7e, roughness: 0.
 const photoTextureLoader = new THREE.TextureLoader();
 const photoTextures = { asphalt: null, brick: null };
 async function loadPhotographicSurfaces() {
-  const resolution = lowPower ? '1k' : '2k';
+  const resolution = '2k';
   const sources = {
     asphalt: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/asphalt_05_diff_${resolution}.jpg`,
     brick: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/brick_wall_02_diff_${resolution}.jpg`
@@ -470,16 +470,27 @@ async function buildWorld() {
 
   // Keep the street physically present even when a remote model host is unavailable.
   if (!loaded.has('storefront') || !loaded.has('brownstone') || !loaded.has('cityBuilding')) {
-    const fallbackFacade = new THREE.MeshStandardMaterial({ color: 0x927f70, roughness: 0.9 });
+    const fallbackFacade = new THREE.MeshStandardMaterial({ color: 0xffffff, map: photoTextures.brick || null, roughness: 0.9 });
+    const windowGeometry = new THREE.BoxGeometry(0.065, 1.28, 0.94);
+    const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x294253, roughness: 0.24, metalness: 0.28 });
+    const windowInstances = new THREE.InstancedMesh(windowGeometry, windowMaterial, 720);
+    const windowDummy = new THREE.Object3D(); let windowIndex = 0;
     for (let i = 0; i < 12; i++) {
       const z = -108 + i * 19;
       for (const x of [-15, 15]) {
         const h = 13 + (i % 3) * 5;
         const block = new THREE.Mesh(new THREE.BoxGeometry(8.5, h, 15), fallbackFacade);
         block.position.set(x, h / 2, z);
-        block.castShadow = true; block.receiveShadow = true; scene.add(block);
+        block.castShadow = !lowPower; block.receiveShadow = true; scene.add(block);
+        const floors = Math.floor((h - 3) / 2.8);
+        for (let floor = 0; floor < floors; floor++) for (let column = 0; column < 4; column++) {
+          windowDummy.position.set(x < 0 ? x + 4.29 : x - 4.29, 2.2 + floor * 2.8, z - 5.7 + column * 3.8);
+          windowDummy.rotation.set(0, x < 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+          windowDummy.updateMatrix(); windowInstances.setMatrixAt(windowIndex++, windowDummy.matrix);
+        }
       }
     }
+    windowInstances.count = windowIndex; windowInstances.instanceMatrix.needsUpdate = true; scene.add(windowInstances);
   }
 
   // A distant skyline gives the avenue a Manhattan horizon.
@@ -495,6 +506,7 @@ async function buildWorld() {
   setStatus('Preparing city lighting', 48);
   let hdrTimeoutId;
   try {
+    if (lowPower) throw new Error('Using mobile-safe physical sky lighting.');
     const hdr = await Promise.race([
       new RGBELoader().loadAsync('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/urban_street_01_2k.hdr'),
       new Promise((_, reject) => { hdrTimeoutId = setTimeout(() => reject(new Error('HDR environment timed out')), 12000); })
