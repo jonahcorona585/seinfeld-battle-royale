@@ -357,7 +357,7 @@ function nearestNpc() {
 async function buildWorld() {
   setStatus('Loading authored New York assets', 10);
   const keysToLoad = lowPower
-    ? ['storefront', 'cityBuilding', 'taxi', 'brownstone', 'dumpster']
+    ? ['storefront', 'taxi']
     : ['apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'nycBuilding', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior', 'apartmentInterior'];
   const [results] = await Promise.all([
     (async () => { const settled = []; for (const key of keysToLoad) { try { settled.push({ status: 'fulfilled', value: await loadAsset(key) }); } catch (reason) { settled.push({ status: 'rejected', reason }); } } return settled; })(),
@@ -645,16 +645,24 @@ function frame() {
 }
 frame();
 
-const worldPromise = buildWorld();
-worldPromise.then(() => {
-  setStatus('City ready', 100);
-  requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
-}).catch(error => {
-  window.__NY_LOAD_ERROR__ = error?.stack || String(error);
-  setStatus('CITY PARTIALLY LOADED · CONTINUE TO PLAY', 100);
-  console.error('The authored city could not be fully loaded; keeping the playable fallback world available.', error);
-  requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
-});
+let worldPromise = null;
+function startCityLoading() {
+  if (worldPromise) return worldPromise;
+  worldPromise = buildWorld();
+  worldPromise.then(() => {
+    worldReady = true;
+    setStatus('City ready', 100);
+    requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
+  }).catch(error => {
+    window.__NY_LOAD_ERROR__ = error?.stack || String(error);
+    setStatus('CITY PARTIALLY LOADED · CONTINUE TO PLAY', 100);
+    console.error('The authored city could not be fully loaded; keeping the playable fallback world available.', error);
+    requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
+  });
+  return worldPromise;
+}
+// Desktop can prebuild the district; mobile waits until after the player is safely in the scene.
+if (!lowPower) startCityLoading();
 
 function startGame() {
   if (started) return;
@@ -682,8 +690,8 @@ function startGame() {
     window.__NY_CHARACTER_ERROR__ = error?.stack || String(error);
   });
 
-  // City construction is independent; a slow or failed remote asset cannot block movement.
-  worldPromise.then(async () => {
+  // Start mobile asset streaming only after the first playable frame; never make entry depend on it.
+  setTimeout(() => startCityLoading().then(async () => {
     setStatus('City ready', 100);
     const others = ['Jerry', 'George', 'Elaine', 'Kramer'].filter(name => name !== chosen);
     const positions = [[-3.2, 0, 18, 0.4], [3.2, 0, 23, -0.4], [0, 0, 29, Math.PI]];
@@ -697,7 +705,7 @@ function startGame() {
   }).catch(error => {
     console.warn('City assets remain partially available:', error);
     window.__NY_CITY_ERROR__ = error?.stack || String(error);
-  });
+  }), lowPower ? 1800 : 0);
   characterUpgrade.finally(() => button?.removeAttribute('disabled'));
 }
 document.querySelector('#enter-world')?.addEventListener('click', startGame);
