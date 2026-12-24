@@ -279,6 +279,16 @@ function startCityAudio() {
   const trafficFilter = audioContext.createBiquadFilter(); trafficFilter.type = 'lowpass'; trafficFilter.frequency.value = 115;
   const trafficGain = audioContext.createGain(); trafficGain.gain.value = 0.12;
   traffic.connect(trafficFilter).connect(trafficGain).connect(master); traffic.start();
+  const birdGain=audioContext.createGain();birdGain.gain.value=.018;birdGain.connect(master);
+  window.setInterval(()=>{
+    if(!audioContext||audioContext.state!=='running')return;
+    const now=audioContext.currentTime;
+    const horn=audioContext.createOscillator(),hornGain=audioContext.createGain(),hornFilter=audioContext.createBiquadFilter();
+    horn.type='sawtooth';horn.frequency.setValueAtTime(220+Math.random()*90,now);horn.frequency.exponentialRampToValueAtTime(165+Math.random()*35,now+.75);
+    hornFilter.type='lowpass';hornFilter.frequency.value=520;hornGain.gain.setValueAtTime(.0001,now);hornGain.gain.exponentialRampToValueAtTime(.035,now+.08);hornGain.gain.exponentialRampToValueAtTime(.0001,now+1.05);
+    horn.connect(hornFilter).connect(hornGain).connect(master);horn.start(now);horn.stop(now+1.1);
+    if(Math.random()>.65){const chirp=audioContext.createOscillator(),cg=audioContext.createGain();chirp.type='sine';chirp.frequency.setValueAtTime(2100,now);chirp.frequency.exponentialRampToValueAtTime(2900,now+.12);cg.gain.setValueAtTime(.0001,now);cg.gain.exponentialRampToValueAtTime(.012,now+.025);cg.gain.exponentialRampToValueAtTime(.0001,now+.18);chirp.connect(cg).connect(birdGain);chirp.start(now);chirp.stop(now+.2);}
+  },18000);
   ambienceStarted = true;
 }
 function speakNPC(name, line) {
@@ -334,8 +344,17 @@ function addFallbackPlayer(name) {
   body.position.y = 0.92; body.castShadow = true; group.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), skin);
   head.position.y = 1.68; head.castShadow = true; group.add(head);
+  const faceDetail = new THREE.MeshStandardMaterial({color:0x251e1a,roughness:.75});
+  const faceNose = new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),skin);faceNose.scale.set(.72,1.25,.75);faceNose.position.set(0,1.66,-.235);group.add(faceNose);
+  for(const eyeX of [-.075,.075]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),faceDetail);eye.position.set(eyeX,1.72,-.225);group.add(eye);}
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.255, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), new THREE.MeshStandardMaterial({ color: name === 'Kramer' ? 0x8a6747 : name === 'George' ? 0x514033 : 0x49352b }));
   hair.position.y = 1.76; hair.castShadow = true; group.add(hair);
+  if(name==='Kramer'){
+    for(let k=0;k<9;k++){const curl=new THREE.Mesh(new THREE.SphereGeometry(.09,9,7),hair.material);curl.position.set(Math.sin(k*1.1)*.19,1.77+Math.cos(k*1.1)*.09,Math.cos(k*1.1)*.18);group.add(curl);}
+  }
+  if(name==='George'){
+    const bald=new THREE.Mesh(new THREE.SphereGeometry(.255,16,8,0,Math.PI*2,0,.25),hair.material);bald.position.y=1.79;group.add(bald);
+  }
   const legs = [], arms = [];
   for (const side of [-1, 1]) {
     const legPivot = new THREE.Group(); legPivot.position.set(side * 0.17, 0.62, 0); group.add(legPivot);
