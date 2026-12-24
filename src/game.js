@@ -262,7 +262,7 @@ for(let i=0;i<npcProfiles.length;i++){
   actor.root.position.set(Math.cos(angle)*18,0,Math.sin(angle)*18);
   actor.root.rotation.y=-angle;
   actor.name=name;
-  npcs.push({actor,name,origin:actor.root.position.clone(),phase:i*1.7});
+  npcs.push({actor,name,origin:actor.root.position.clone(),phase:i*1.7,health:100,isDown:false});
 }
 spawnLoot();
 
@@ -433,7 +433,17 @@ function fireWeapon(){
   flash.position.copyFrom(player.root.position.add(new Vector3(0,1.45,0)).add(camera.getForwardRay(1.2).direction));
   const fm=new StandardMaterial('flash-mat',scene);fm.emissiveColor=new Color3(1,.68,.2);flash.material=fm;
   setTimeout(()=>flash.dispose(),65);
-  if(hit?.hit&&hit.pickedMesh){notify('TARGET HIT');}
+  if(hit?.hit&&hit.pickedMesh){
+    let node=hit.pickedMesh,found=null;
+    while(node&&!found){found=npcs.find(n=>n.actor.root===node)||null;node=node.parent;}
+    if(found){
+      found.health-=state.slot===2?60:25;
+      if(found.health<=0){
+        found.health=0;found.isDown=true;found.actor.root.setEnabled(false);notify(found.name.toUpperCase()+' IS OUT OF ACTION');
+        setTimeout(()=>{found.health=100;found.isDown=false;found.actor.root.position.copyFrom(found.origin);found.actor.root.setEnabled(true);},4500);
+      }else notify(found.name.toUpperCase()+' · '+Math.round(found.health)+' HP');
+    }else notify('IMPACT');
+  }
 }
 function toggleBuild(){
   state.buildMode=!state.buildMode;
@@ -610,6 +620,7 @@ function updateLoot(dt){for(const item of lootItems){item.phase+=dt*1.7;item.mes
 function updateNpcs(dt){
   if(!state.active||state.paused)return;
   for(const n of npcs){
+    if(n.isDown)continue;
     n.phase+=dt*.45;
     const dest=n.origin.add(new Vector3(Math.sin(n.phase)*2.2,0,Math.cos(n.phase*.7)*2.2));
     n.actor.root.position=Vector3.Lerp(n.actor.root.position,dest,Math.min(1,dt*.6));
