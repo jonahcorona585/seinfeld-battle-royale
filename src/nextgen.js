@@ -234,7 +234,15 @@ let player = null, playerMixer = null, locomotion = null, selectedCharacter = 'J
 let fallbackRig = null, fallbackWalkPhase = 0;
 const movementVelocity = new THREE.Vector3();
 const npcs = [];
-const npcDialogue = { Jerry: 'What is the deal with the weather today?', George: 'I was in the pool! It was cold!', Elaine: 'Get out! That is unbelievable.', Kramer: 'Giddy up!' };
+const npcDialogue = {
+  Jerry: 'I came out for coffee and somehow I am part of a whole neighborhood situation.',
+  George: 'I had a plan. It was a good plan until everybody started asking questions.',
+  Elaine: 'No, no, no. You cannot just stand there and pretend that is normal.',
+  Kramer: 'I have got an idea. It involves a door, a shortcut, and absolutely no paperwork.',
+  'Street Vendor': 'Hot pretzels, cold drinks. Been on this corner since the morning rush.',
+  'Unhoused New Yorker': 'Morning. I know this block pretty well. Watch the traffic at the next corner.',
+  'Neighborhood Resident': 'The avenue gets loud, but you learn the rhythm after a while.'
+};
 let playerPosition = new THREE.Vector3(0, 0, 7);
 let verticalVelocity = 0, onGround = true, yaw = 0, pitch = 0.24;
 let taxi = null, inTaxi = false, taxiSpeed = 0, trafficCars = [];
@@ -245,10 +253,43 @@ let lastMovement = { moving: false, blockedX: false, blockedZ: false };
 let lastTaxiMovement = { moving: false, speed: 0, keys: [] };
 const exteriorReturn = new THREE.Vector3();
 const keys = new Set();
+let touchAxes = { x: 0, y: 0 };
+let controllerMode = false, lastGamepadButtons = [];
+let audioContext = null, ambienceStarted = false;
 const clock = new THREE.Clock();
 let started = false, worldReady = false, gameMode = 'on-foot';
 const toast = document.querySelector('#toast');
 let toastTimer = 0;
+function startCityAudio() {
+  if (ambienceStarted) return;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  audioContext = audioContext || new AudioCtx();
+  audioContext.resume?.();
+  const master = audioContext.createGain(); master.gain.value = 0.12; master.connect(audioContext.destination);
+  // Procedural city bed: distant traffic rumble, airy street noise and occasional horn-like tones.
+  const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.22;
+  const noise = audioContext.createBufferSource(); noise.buffer = buffer; noise.loop = true;
+  const filter = audioContext.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 360;
+  const noiseGain = audioContext.createGain(); noiseGain.gain.value = 0.23;
+  noise.connect(filter).connect(noiseGain).connect(master); noise.start();
+  const traffic = audioContext.createOscillator(); traffic.type = 'sawtooth'; traffic.frequency.value = 54;
+  const trafficFilter = audioContext.createBiquadFilter(); trafficFilter.type = 'lowpass'; trafficFilter.frequency.value = 115;
+  const trafficGain = audioContext.createGain(); trafficGain.gain.value = 0.12;
+  traffic.connect(trafficFilter).connect(trafficGain).connect(master); traffic.start();
+  ambienceStarted = true;
+}
+function speakNPC(name, line) {
+  if (!('speechSynthesis' in window) || !line) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(line);
+  utterance.rate = name === 'Kramer' ? 1.08 : name === 'George' ? 0.94 : 1;
+  utterance.pitch = name === 'Elaine' ? 1.08 : name === 'Kramer' ? 1.13 : 0.98;
+  utterance.volume = 0.92;
+  window.speechSynthesis.speak(utterance);
+}
 function notify(message) {
   if (!toast) return;
   toast.textContent = message; toast.classList.add('show');
@@ -606,11 +647,12 @@ function updateMovement(dt) {
   if (!player) return;
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
-  let x = 0, z = 0;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) { x += forward.x; z += forward.z; }
-  if (keys.has('KeyS') || keys.has('ArrowDown')) { x -= forward.x; z -= forward.z; }
-  if (keys.has('KeyD') || keys.has('ArrowRight')) { x += right.x; z += right.z; }
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) { x -= right.x; z -= right.z; }
+  let forwardInput = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+  let strafeInput = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+  forwardInput += -touchAxes.y;
+  strafeInput += touchAxes.x;
+  let x = forward.x * forwardInput + right.x * strafeInput;
+  let z = forward.z * forwardInput + right.z * strafeInput;
   const moving = Math.hypot(x, z) > 0.001;
   if (moving) { const len = Math.hypot(x, z); x /= len; z /= len; }
   const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -636,7 +678,11 @@ function updateMovement(dt) {
     lastMovement = { moving, blockedX, blockedZ, keys: [...keys], before: playerPosition.toArray(), nextX, nextZ };
     if (!blockedX) playerPosition.x = nextX;
     if (!blockedZ) playerPosition.z = nextZ;
-    if (moving) player.rotation.y = Math.atan2(x, z);
+    if (moving) {
+      const desiredFacing = Math.atan2(x, z);
+      const angleDelta = Math.atan2(Math.sin(desiredFacing - player.rotation.y), Math.cos(desiredFacing - player.rotation.y));
+      player.rotation.y += angleDelta * (1 - Math.exp(-dt * 12));
+    }
     if (keys.has('Space') && onGround) { verticalVelocity = 7.4; onGround = false; }
     verticalVelocity -= 19.5 * dt;
     playerPosition.y += verticalVelocity * dt;
@@ -699,7 +745,7 @@ function interact() {
     return;
   }
   const nearbyNpc = nearestNpc();
-  if (nearbyNpc) { notify(nearbyNpc.name + ': “' + (npcDialogue[nearbyNpc.name] || 'Hey, how are you?') + '”'); return; }
+  if (nearbyNpc) { const line = npcDialogue[nearbyNpc.name] || 'Hey, how are you?'; notify(nearbyNpc.name + ': “' + line + '”'); speakNPC(nearbyNpc.name, line); return; }
   if (nearestTaxi()) {
     inTaxi = true; gameMode = 'driving'; player.visible = false; canvas.focus(); notify('Taxi unlocked · WASD to drive · E to exit.');
     return;
@@ -742,7 +788,7 @@ window.__NY_SHOWDOWN__ = {
   scene, camera, renderer,
   getPlayerPosition: () => playerPosition.toArray(),
   getCameraPosition: () => camera.position.toArray(),
-  getState: () => ({ ready: worldReady, started, frameCount, lastFrameDelta, lastMovement, mode: gameMode, vehicle: inTaxi, interior: currentInterior, monksSceneVisible: Boolean(monksShortcutScene?.visible), character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length, keys: [...keys], lastKeyCode, collisionAtPlayer: blocked(playerPosition.x, playerPosition.z), blockingColliders: colliders.filter(c => playerPosition.x + playerRadius > c.minX && playerPosition.x - playerRadius < c.maxX && playerPosition.z + playerRadius > c.minZ && playerPosition.z - playerRadius < c.maxZ), playerPosition: playerPosition.toArray() }),
+  getState: () => ({ ready: worldReady, started, frameCount, lastFrameDelta, lastMovement, controllerMode, audio: ambienceStarted, mode: gameMode, vehicle: inTaxi, interior: currentInterior, monksSceneVisible: Boolean(monksShortcutScene?.visible), character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length, keys: [...keys], lastKeyCode, collisionAtPlayer: blocked(playerPosition.x, playerPosition.z), blockingColliders: colliders.filter(c => playerPosition.x + playerRadius > c.minX && playerPosition.x - playerRadius < c.maxX && playerPosition.z + playerRadius > c.minZ && playerPosition.z - playerRadius < c.maxZ), playerPosition: playerPosition.toArray() }),
   actor: null
 };
 
@@ -763,6 +809,7 @@ function frame() {
   const fixedStep = 1 / 60;
   while (accumulator >= fixedStep) {
     if (started) {
+      pollGamepad(fixedStep);
       updateMovement(fixedStep);
       updateCamera(fixedStep);
       updateTraffic(fixedStep);
@@ -797,6 +844,7 @@ function startCityLoading() {
 
 function startGame() {
   if (started) return;
+  startCityAudio();
   const button = document.querySelector('#enter-world');
   button?.setAttribute('disabled', 'true');
   const chosen = document.querySelector('#character-select')?.value || 'Jerry';
@@ -829,12 +877,12 @@ function startGame() {
     const others = ['Jerry', 'George', 'Elaine', 'Kramer'].filter(name => name !== chosen);
     const positions = [[-3.2, 0, 18, 0.4], [3.2, 0, 23, -0.4], [0, 0, 29, Math.PI]];
     for (let i = 0; i < others.length; i++) {
-      try {
-        await addNPC(others[i], positions[i]);
-      } catch (error) {
-        console.warn('Optional neighborhood character failed to load:', others[i], error);
-      }
+      try { await addNPC(others[i], positions[i]); }
+      catch (error) { console.warn('Optional neighborhood character failed to load:', others[i], error); }
     }
+    addFallbackNPC('Street Vendor', [-8.7, 0, 42, 0]);
+    addFallbackNPC('Unhoused New Yorker', [8.7, 0, 48, Math.PI]);
+    addFallbackNPC('Neighborhood Resident', [-8.7, 0, 76, 0]);
   }).catch(error => {
     console.warn('City assets remain partially available:', error);
     window.__NY_CITY_ERROR__ = error?.stack || String(error);
@@ -842,6 +890,7 @@ function startGame() {
   characterUpgrade.finally(() => button?.removeAttribute('disabled'));
 }
 document.querySelector('#enter-world')?.addEventListener('click', startGame);
+document.querySelector('#title-monks-shortcut')?.addEventListener('click', startCityAudio);
 document.querySelector('#character-select')?.addEventListener('change', e => { selectedCharacter = e.target.value; });
 document.querySelector('#interact-button')?.addEventListener('click', interact);
 document.querySelector('#monks-shortcut')?.addEventListener('click', openMonksCafe);
@@ -862,31 +911,63 @@ document.addEventListener('mousemove', e => {
 canvas.addEventListener('pointerdown', () => canvas.focus());
 canvas.addEventListener('click', () => { if (started && matchMedia('(pointer:fine)').matches && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
 
+function pollGamepad(dt) {
+  if (!controllerMode || !navigator.getGamepads) return;
+  const pad = [...navigator.getGamepads()].find(Boolean);
+  const status = document.querySelector('#controller-status');
+  if (!pad) { if (status) status.textContent = 'CONNECT A BLUETOOTH CONTROLLER'; touchAxes.x = 0; touchAxes.y = 0; return; }
+  if (status) status.textContent = (pad.id || 'CONTROLLER').slice(0, 34).toUpperCase() + ' · CONNECTED';
+  const dead = v => Math.abs(v) < 0.16 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.16) / 0.84);
+  touchAxes.x = dead(pad.axes[0] || 0);
+  touchAxes.y = dead(pad.axes[1] || 0);
+  yaw -= dead(pad.axes[2] || 0) * dt * 2.6;
+  pitch = THREE.MathUtils.clamp(pitch + dead(pad.axes[3] || 0) * dt * 1.8, 0.08, 0.72);
+  const pressed = i => Boolean(pad.buttons[i]?.pressed);
+  keys.delete('ShiftLeft'); if (pressed(10) || pressed(4)) keys.add('ShiftLeft');
+  if (pressed(0) && onGround && !lastGamepadButtons[0]) { verticalVelocity = 7.4; onGround = false; }
+  if (pressed(2) && !lastGamepadButtons[2]) interact();
+  lastGamepadButtons = pad.buttons.map(b => b.pressed);
+}
+
 let touchStart = null, touchMode = '';
 const touchPad = document.querySelector('#touch-pad');
 if (touchPad) {
   touchPad.addEventListener('pointerdown', e => {
+    if (controllerMode) return;
     touchPad.setPointerCapture(e.pointerId);
     touchStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    touchMode = e.clientX < innerWidth * 0.48 ? 'move' : 'look';
+    touchMode = e.clientX < innerWidth * 0.48 ? 'look' : 'look';
   });
   touchPad.addEventListener('pointermove', e => {
-    if (!touchStart || e.pointerId !== touchStart.id) return;
+    if (!touchStart || e.pointerId !== touchStart.id || controllerMode) return;
     const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
-    if (touchMode === 'move') {
-      keys.delete('KeyW'); keys.delete('KeyS'); keys.delete('KeyA'); keys.delete('KeyD');
-      if (dy < -18) keys.add('KeyW'); if (dy > 18) keys.add('KeyS');
-      if (dx < -18) keys.add('KeyA'); if (dx > 18) keys.add('KeyD');
-    } else {
-      yaw -= dx * 0.003;
-      pitch = THREE.MathUtils.clamp(pitch + dy * 0.0018, 0.08, 0.72);
-      touchStart.x = e.clientX; touchStart.y = e.clientY;
-    }
+    yaw -= dx * 0.003;
+    pitch = THREE.MathUtils.clamp(pitch + dy * 0.0018, 0.08, 0.72);
+    touchStart.x = e.clientX; touchStart.y = e.clientY;
   });
-  const releaseTouch = () => { touchStart = null; keys.delete('KeyW'); keys.delete('KeyS'); keys.delete('KeyA'); keys.delete('KeyD'); };
+  const releaseTouch = () => { touchStart = null; };
   touchPad.addEventListener('pointerup', releaseTouch);
   touchPad.addEventListener('pointercancel', releaseTouch);
 }
+const stick=document.querySelector('#virtual-stick'), knob=document.querySelector('#virtual-knob');
+let stickPointer=null;
+if(stick&&knob){
+ stick.addEventListener('pointerdown',e=>{if(controllerMode)return;stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e);});
+ stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer&&!controllerMode)moveStick(e);});
+ const endStick=()=>{stickPointer=null;touchAxes.x=0;touchAxes.y=0;knob.style.transform='translate(0,0)';};
+ stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);
+ function moveStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),max=r.width*.34,len=Math.hypot(dx,dy),scale=len>max?max/len:1;touchAxes.x=dx*scale/max;touchAxes.y=dy*scale/max;knob.style.transform=`translate(${dx*scale}px,${dy*scale}px)`;}
+}
+const mobileControls=document.querySelector('#mobile-controls');
+if(matchMedia('(max-width: 700px)').matches)mobileControls?.classList.remove('hidden');
+document.querySelector('#touch-mode')?.addEventListener('click',()=>{controllerMode=false;touchAxes={x:0,y:0};document.querySelector('#touch-mode')?.classList.add('active');document.querySelector('#controller-mode')?.classList.remove('active');if(touchPad)touchPad.style.pointerEvents='auto';});
+document.querySelector('#controller-mode')?.addEventListener('click',()=>{controllerMode=true;touchAxes={x:0,y:0};document.querySelector('#controller-mode')?.classList.add('active');document.querySelector('#touch-mode')?.classList.remove('active');if(touchPad)touchPad.style.pointerEvents='none';startCityAudio();});
+document.querySelector('#jump-button')?.addEventListener('click',()=>{if(onGround){verticalVelocity=7.4;onGround=false;}});
+document.querySelector('#run-button')?.addEventListener('pointerdown',()=>keys.add('ShiftLeft'));
+document.querySelector('#run-button')?.addEventListener('pointerup',()=>keys.delete('ShiftLeft'));
+document.querySelector('#run-button')?.addEventListener('pointercancel',()=>keys.delete('ShiftLeft'));
+document.querySelector('#talk-button')?.addEventListener('click',interact);
+
 document.querySelector('#jump-button')?.addEventListener('click', () => { if (onGround) { verticalVelocity = 7.4; onGround = false; } });
 
 window.addEventListener('resize', () => {
