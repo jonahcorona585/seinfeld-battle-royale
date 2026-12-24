@@ -201,7 +201,7 @@ function createCity(){
 createCity();
 
 function buildRoom(name,cx,cz,style){
-  const floorMat=style==='cafe'?mats.wood:mats.concrete;
+  const floorMat=(style==='cafe'||style==='bodega')?mats.wood:style==='peterman'?mats.red:mats.concrete;
   makeBox(name+'-floor',[17,.35,15],[cx,-.08,cz],floorMat);
   makeBox(name+'-back-wall',[17,7.5,.35],[cx,3.95,cz-7.5],mats.stone);
   makeBox(name+'-left-wall',[.35,7.5,15],[cx-8.5,3.95,cz],mats.stone);
@@ -224,8 +224,44 @@ function buildRoom(name,cx,cz,style){
     }
     makeBox('cafe-menu-board',[5,1.6,.18],[cx,5.6,cz-7.25],mats.dark);
     makeBox('cafe-booth',[6,1.15,1.2],[cx-4,.75,cz+5.3],mats.red);
-  }else{
+  }else if(style==='apartment'){
     makeBox('apartment-rug',[8,.05,5],[cx, .4,cz+1],mats.red);
+    makeBox('apartment-sofa',[5,1.25,1.5],[cx-3,.95,cz+3],mats.navy);
+    makeBox('apartment-sofa-back',[5,1.3,.35],[cx-3,1.5,cz+3.55],mats.navy);
+    makeBox('apartment-coffee-table',[3,.3,1.6],[cx,1.05,cz+1],mats.wood);
+    makeBox('apartment-tv',[3,1.8,.25],[cx+6,2.0,cz-4.8],mats.dark);
+    makeBox('apartment-tv-stand',[4,.7,1],[cx+6,.65,cz-4.8],mats.wood);
+    makeBox('apartment-kitchen',[5,1.2,1.2],[cx-4,1.0,cz-5.4],mats.white);
+    makeBox('apartment-kitchen-top',[5,.16,1.3],[cx-4,1.68,cz-5.4],mats.dark);
+    makeBox('apartment-window',[5,2.8,.12],[cx+2,4.2,cz-7.25],mats.glass);
+    makeBox('apartment-desk',[2.8,.18,1.4],[cx+5,1.5,cz+4.5],mats.wood);
+    makeBox('apartment-chair',[.8,1.1,.8],[cx+5,.95,cz+5.7],mats.dark);
+  }else if(style==='bodega'){
+    makeBox('bodega-counter',[7,1.2,1.3],[cx,1,cz-5.4],mats.wood);
+    makeBox('bodega-counter-top',[7.2,.15,1.4],[cx,1.67,cz-5.4],mats.dark);
+    for(let side of [-1,1])for(let row=0;row<3;row++){
+      makeBox('bodega-shelf',[.45,5.2,.55],[cx+side*6.9,3,cz-3+row*3],mats.wood);
+      for(let level=0;level<4;level++)makeBox('bodega-stock',[.55,.48,.55],[cx+side*6.45,1.1+level*1.15,cz-3+row*3],level%2?mats.yellow:mats.green);
+    }
+    makeBox('bodega-fridge',[2.2,4.8,1.1],[cx-3.5,2.5,cz-5.5],mats.glass);
+    makeBox('bodega-fridge-door',[1.8,4.4,.08],[cx-3.5,2.5,cz-4.9],mats.blueglass);
+    makeBox('bodega-display',[3,.9,1.2],[cx+3,.8,cz+4.8],mats.wood);
+    for(let i=0;i<4;i++)makeBox('bodega-crate',[.8,.8,.8],[cx-2+i*1.2,.55,cz+3],mats.red);
+  }else if(style==='peterman'){
+    makeBox('peterman-rug',[11,.08,8],[cx,.32,cz+1],mats.red);
+    makeBox('peterman-display-table',[6,.8,2],[cx, .8,cz-4.5],mats.wood);
+    makeBox('peterman-display-top',[6.2,.15,2.2],[cx,1.28,cz-4.5],mats.white);
+    for(let i=-2;i<=2;i++){
+      const rack=MeshBuilder.CreateCylinder('peterman-clothing-rack',{height:3.4,diameter:.12},scene);
+      rack.position.set(cx+i*2.8,1.8,cz+3);rack.material=mats.dark;
+      makeBox('peterman-garment',[1.1,2.2,.35],[cx+i*2.8,2.0,cz+3],i%2?mats.navy:mats.green);
+    }
+    for(let i=0;i<3;i++){
+      makeBox('peterman-pedestal',[1.4,.8,1.4],[cx-5+i*5, .8,cz-1],mats.concrete);
+      MeshBuilder.CreateSphere('peterman-display-object',{diameter:.7,segments:10},scene).position.set(cx-5+i*5,1.55,cz-1);
+    }
+    makeBox('peterman-mirror',[4,3,.12],[cx+6,3.5,cz-7.2],mats.glass);
+  }
     makeBox('apartment-sofa',[5,1.25,1.5],[cx-3,.95,cz+3],mats.navy);
     makeBox('apartment-sofa-back',[5,1.3,.35],[cx-3,1.5,cz+3.55],mats.navy);
     makeBox('apartment-coffee-table',[3,.3,1.6],[cx,1.05,cz+1],mats.wood);
@@ -240,12 +276,15 @@ function buildRoom(name,cx,cz,style){
   const sign=MeshBuilder.CreatePlane(name+'-room-label',{width:6,height:1},scene);
   sign.position.set(cx,6.6,cz+7.28);
   const texture=new DynamicTexture(name+'-room-label-text',{width:512,height:96},scene,false);
-  texture.drawText(style==='cafe'?"MONK'S CAFE":"JERRY'S APARTMENT",null,67,'bold 48px Arial','#fff','#273849',true);
+  const roomTitles={cafe:"MONK'S CAFE",apartment:"JERRY'S APARTMENT",bodega:"BODEGA",peterman:"PETERMAN'S"};
+  texture.drawText(roomTitles[style]||"NEW YORK",null,67,'bold 48px Arial','#fff','#273849',true);
   const labelMat=new StandardMaterial(name+'-label-material',scene);
   labelMat.diffuseTexture=texture;labelMat.emissiveColor=new Color3(.5,.5,.5);labelMat.backFaceCulling=false;sign.material=labelMat;
 }
 buildRoom('monks-interior',235,235,'cafe');
 buildRoom('apartment-interior',235,190,'apartment');
+buildRoom('bodega-interior',235,145,'bodega');
+buildRoom('peterman-interior',235,100,'peterman');
 
 
 // Detailed procedural humanoid rigs serve as temporary original characters until bespoke skinned assets are integrated.
@@ -362,9 +401,10 @@ const npcProfiles=[
 for(let i=0;i<npcProfiles.length;i++){
   const [name,outfit]=npcProfiles[i];
   const actor=createHumanoid(name,outfit,false);
-  const angle=i*Math.PI*2/npcProfiles.length;
-  actor.root.position.set(Math.cos(angle)*18,0,Math.sin(angle)*18);
-  actor.root.rotation.y=-angle;
+  const locations=[[42,30],[0,15],[-42,-27],[35,-5],[-95,82],[100,-82],[112,-98],[-95,-110],[-112,-100],[145,100],[150,112],[-65,-105]];
+  const location=locations[i]||[Math.cos(i)*80,Math.sin(i)*80];
+  actor.root.position.set(location[0],0,location[1]);
+  actor.root.rotation.y=Math.atan2(-location[0],-location[1]);
   actor.name=name;
   npcs.push({actor,name,origin:actor.root.position.clone(),phase:i*1.7,health:100,isDown:false});
 }
