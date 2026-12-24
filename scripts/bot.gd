@@ -4,6 +4,7 @@ class_name RivalCharacter
 signal defeated
 
 var target: Node3D
+var character_name := "Rival"
 var health := 100.0
 var move_speed := 4.0
 var attack_timer := 0.0
@@ -20,6 +21,13 @@ func _ready() -> void:
 	body_mesh.material_override = mat
 	body_mesh.position.y = 0.9
 	add_child(body_mesh)
+	var name_tag := Label3D.new()
+	name_tag.text = character_name
+	name_tag.position.y = 2.15
+	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_tag.font_size = 28
+	name_tag.pixel_size = 0.006
+	add_child(name_tag)
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.43
