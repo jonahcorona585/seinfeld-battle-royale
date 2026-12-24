@@ -338,12 +338,16 @@ canvas.addEventListener('pointerup',()=>touchLook=null);canvas.addEventListener(
 
 function selectSlot(slot){
   state.slot=slot;
-  const items={1:['CITY PISTOL',12],2:['TACTICAL SHOTGUN',6],3:['BUILD: WALL',0],4:['BUILD: RAMP',0],5:['MED KIT',0]};
-  state.weapon=items[slot][0];updateHUD();
+  const items={1:'CITY PISTOL',2:'TACTICAL SHOTGUN',3:'BUILD: WALL',4:'BUILD: RAMP',5:'MED KIT'};
+  state.weapon=items[slot];
+  if(slot===3||slot===4){state.buildMode=true;document.getElementById('build-label').classList.remove('hidden');}
+  else if(state.buildMode){state.buildMode=false;document.getElementById('build-label').classList.add('hidden');if(ghost){ghost.dispose();ghost=null;}}
+  updateHUD();
 }
 function reload(){if(state.ammo===12||state.reserve<=0){notify('NO AMMO TO RELOAD');return;}const n=Math.min(12-state.ammo,state.reserve);state.ammo+=n;state.reserve-=n;updateHUD();notify('RELOADED');}
 function fireWeapon(){
-  if(state.buildMode||performance.now()-state.lastShot<220)return;
+  if(state.slot===5){if(state.health>=100){notify('VITALITY IS ALREADY FULL');return;}state.health=Math.min(100,state.health+35);updateHUD();notify('MED KIT USED');state.slot=1;selectSlot(1);return;}
+  if(state.buildMode||performance.now()-state.lastShot<(state.slot===2?650:220))return;
   if(state.ammo<=0){notify('OUT OF AMMO · PRESS R');return;}
   state.lastShot=performance.now();state.ammo--;updateHUD();
   const ray=camera.getForwardRay(90);
@@ -363,16 +367,20 @@ function toggleBuild(){
 }
 function createBuildGhost(){
   if(ghost)ghost.dispose();
-  ghost=MeshBuilder.CreateBox('build-preview',{width:5,height:3.2,depth:.25},scene);
+  const size=state.slot===4?{width:5,height:.28,depth:5}:{width:5,height:3.2,depth:.25};
+  ghost=MeshBuilder.CreateBox('build-preview',size,scene);
   const gm=new StandardMaterial('ghost-material',scene);gm.diffuseColor=new Color3(.25,.75,1);gm.alpha=.38;gm.emissiveColor=new Color3(.08,.3,.5);ghost.material=gm;
 }
 function placeBuild(){
   if(!ghost)return;
-  const piece=MeshBuilder.CreateBox('placed-build',{width:5,height:3.2,depth:.3},scene);
-  piece.position.copyFrom(ghost.position);piece.rotation.y=ghost.rotation.y;
+  const ramp=state.slot===4;
+  const piece=MeshBuilder.CreateBox(ramp?'placed-ramp':'placed-wall',ramp?{width:5,height:.28,depth:5}:{width:5,height:3.2,depth:.3},scene);
+  piece.position.copyFrom(ghost.position);piece.rotation.copyFrom(ghost.rotation);
+  if(ramp)piece.rotation.x=-.34;
   const pm=new PBRMaterial('placed-material',scene);pm.albedoColor=new Color3(.53,.66,.72);pm.roughness=.6;piece.material=pm;piece.checkCollisions=true;piece.receiveShadows=true;
-  buildingPieces.push(piece);if(buildingPieces.length>35)buildingPieces.shift().dispose();
-  notify('STRUCTURE PLACED');
+  buildingPieces.push(piece);obstacles.push({x:piece.position.x,z:piece.position.z,w:ramp?5:5,d:ramp?5:.3,h:ramp?2:3.2});
+  if(buildingPieces.length>35){buildingPieces.shift().dispose();obstacles.pop();}
+  notify(ramp?'RAMP PLACED':'WALL PLACED');
 }
 function interact(){
   if(state.interior){
