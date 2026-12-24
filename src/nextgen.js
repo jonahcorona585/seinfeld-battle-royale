@@ -190,6 +190,7 @@ let currentInterior = null;
 let cafeInteriorObject = null, apartmentInteriorObject = null, cafeInteriorSign = null, apartmentInteriorSign = null;
 let lastKeyCode = '', frameCount = 0, lastFrameDelta = 0;
 let lastMovement = { moving: false, blockedX: false, blockedZ: false };
+let lastTaxiMovement = { moving: false, speed: 0, keys: [] };
 const exteriorReturn = new THREE.Vector3();
 const keys = new Set();
 const clock = new THREE.Clock();
@@ -377,6 +378,7 @@ function updateMovement(dt) {
     taxi.position.x += Math.sin(taxi.rotation.y) * taxiSpeed * dt;
     taxi.position.z += Math.cos(taxi.rotation.y) * taxiSpeed * dt;
     playerPosition.copy(taxi.position);
+    lastTaxiMovement = { moving, speed: taxiSpeed, keys: [...keys], position: playerPosition.toArray() };
   } else {
     const nextX = playerPosition.x + x * speed * dt;
     const nextZ = playerPosition.z + z * speed * dt;
@@ -430,7 +432,7 @@ function interact() {
   const nearbyNpc = nearestNpc();
   if (nearbyNpc) { notify(nearbyNpc.name + ': “' + (npcDialogue[nearbyNpc.name] || 'Hey, how are you?') + '”'); return; }
   if (nearestTaxi()) {
-    inTaxi = true; gameMode = 'driving'; player.visible = false; notify('Taxi unlocked · WASD to drive · E to exit.');
+    inTaxi = true; gameMode = 'driving'; player.visible = false; canvas.focus(); notify('Taxi unlocked · WASD to drive · E to exit.');
     return;
   }
   if (assetGroups.cafeInterior && Math.abs(playerPosition.x + 11) < 6 && Math.abs(playerPosition.z - 35) < 10) {
