@@ -237,7 +237,7 @@ function createHumanoid(name, outfit, isPlayer=false){
   weapon.rotation.x=-.08;
   return {root,arms,legs,torso,weapon};
 }
-let selectedCharacter='Jerry';
+let selectedCharacter=document.getElementById('character-select').value||'Jerry';
 const playerOutfits={Jerry:mats.navy,George:mats.red,Elaine:mats.green,Kramer:mats.yellow,Newman:mats.dark,Puddy:mats.red,Peterman:mats.navy,Frank:mats.dark};
 let player=createHumanoid(selectedCharacter,playerOutfits[selectedCharacter],true);
 player.root.position.set(0,0,0);
