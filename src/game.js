@@ -701,10 +701,11 @@ function interact(){
   if(nearestVehicle&&nearestVehicle.d<5){state.vehicle=nearestVehicle.v;state.vehicleSpeed=0;player.root.position.copyFrom(state.vehicle.root.position);notify('ENTERED CITY TAXI · W / S DRIVE · A / D STEER · E EXIT');return;}
   const landmark=[["MONK'S CAFE",-27.5,-27.5],["JERRY'S APARTMENT",27.5,27.5],["BODEGA",-82.5,82.5],["PETERMAN'S",82.5,-82.5]].sort((a,b)=>Math.hypot(p.x-a[1],p.z-a[2])-Math.hypot(p.x-b[1],p.z-b[2]))[0];
   if(Math.hypot(p.x-landmark[1],p.z-landmark[2])<17){
-    if(landmark[0]==="MONK'S CAFE"||landmark[0]==="JERRY'S APARTMENT"){
+    const roomZ={"MONK'S CAFE":240,"JERRY'S APARTMENT":195,"BODEGA":150,"PETERMAN'S":105};
+    if(roomZ[landmark[0]]!==undefined){
       state.returnPosition=p.clone();
       state.interior=landmark[0];
-      player.root.position.set(235,0,landmark[0]==="MONK'S CAFE"?240:195);
+      player.root.position.set(235,0,roomZ[landmark[0]]);
       state.yaw=Math.PI;notify('ENTERED '+landmark[0]+' · PRESS E TO EXIT');
     }else notify('WELCOME TO '+landmark[0]);
   }else if(state.nearby)showDialogue(state.nearby);
