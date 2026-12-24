@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test';
+
+test('title screen loads and enters the 3D city', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+  await expect(page.locator('#title-screen')).toBeVisible();
+  await expect(page.locator('#play-button')).toBeVisible();
+  await page.locator('#play-button').click();
+  await expect(page.locator('#hud')).toBeVisible();
+  await expect(page.locator('#title-screen')).toBeHidden();
+  await page.waitForTimeout(1200);
+  const result = await page.evaluate(() => ({
+    width: document.querySelector('#renderCanvas').width,
+    height: document.querySelector('#renderCanvas').height,
+    sceneReady: Boolean(window.__NY_SHOWDOWN__?.scene?.activeCamera),
+    minimapReady: Boolean(document.querySelector('#minimap').getContext('2d'))
+  }));
+  expect(result.width).toBeGreaterThan(0);
+  expect(result.height).toBeGreaterThan(0);
+  expect(result.sceneReady).toBeTruthy();
+  expect(result.minimapReady).toBeTruthy();
+  expect(pageErrors).toEqual([]);
+});
+
+test('keyboard movement updates the player in the browser runtime', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#play-button').click();
+  await page.waitForTimeout(250);
+  const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
+  await page.keyboard.down('w');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('w');
+  const after = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
+  expect(Math.abs(after[0] - before[0]) + Math.abs(after[2] - before[2])).toBeGreaterThan(0.5);
+});
