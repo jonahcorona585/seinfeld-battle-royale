@@ -1,4 +1,4 @@
-import { Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight, FreeCamera, MeshBuilder, StandardMaterial, PBRMaterial, ShadowGenerator, Animation, Ray, PointerEventTypes, SceneLoader, Texture, TransformNode, DynamicTexture, StandardMaterial } from '@babylonjs/core';
+import { Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight, FreeCamera, MeshBuilder, StandardMaterial, PBRMaterial, ShadowGenerator, Animation, Ray, PointerEventTypes, SceneLoader, Texture, TransformNode, DynamicTexture } from '@babylonjs/core';
 import '@babylonjs/loaders';
 import './style.css';
 
