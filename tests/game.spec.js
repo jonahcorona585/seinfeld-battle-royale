@@ -33,7 +33,8 @@ test('authored city, rigged cast, third-person movement, and taxi all work', asy
   expect(state.ready).toBeTruthy();
   expect(state.playerLoaded).toBeTruthy();
   expect(state.character).toBe('Kramer');
-  expect(state.assets.length).toBeGreaterThanOrEqual(4);
+  expect(state.assets.length).toBeGreaterThanOrEqual(5);
+  expect(state.assets).toContain('brownstone');
   expect(state.npcCount).toBe(3);
   await page.screenshot({ path: 'test-results/city-scene.png' });
   expect(await page.locator('#title-screen').evaluate(el => getComputedStyle(el).visibility)).toBe('hidden');
