@@ -46,7 +46,10 @@ test('authored city, rigged cast, third-person movement, and taxi all work', asy
   await page.locator('#renderCanvas').focus();
   await page.keyboard.down('w');
   await page.waitForFunction(() => window.__NY_SHOWDOWN__.getState().keys.includes('KeyW'), null, { timeout: 3000 });
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(550);
+  const during = await page.evaluate(() => ({ player: window.__NY_SHOWDOWN__.getPlayerPosition(), state: window.__NY_SHOWDOWN__.getState() }));
+  expect(during.state.keys).toContain('KeyW');
+  await page.waitForTimeout(550);
   await page.keyboard.up('w');
   const after = await page.evaluate(() => ({
     player: window.__NY_SHOWDOWN__.getPlayerPosition(),
@@ -57,7 +60,7 @@ test('authored city, rigged cast, third-person movement, and taxi all work', asy
   const movementDebug = await page.evaluate(() => window.__NY_SHOWDOWN__.getState());
   expect(movementDebug.started).toBeTruthy();
   expect(movementDebug.frameCount).toBeGreaterThan(0);
-  expect(distance, JSON.stringify(movementDebug)).toBeGreaterThan(0.5);
+  expect(distance, JSON.stringify({ during, movementDebug })).toBeGreaterThan(0.5);
   expect(cameraDistance).toBeGreaterThan(0.2);
 
   await page.keyboard.down('w');
