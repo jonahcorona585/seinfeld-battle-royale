@@ -35,13 +35,13 @@ const skyMaterial = new THREE.ShaderMaterial({
 scene.add(new THREE.Mesh(skyGeometry, skyMaterial));
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 650);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: lowPower ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 0.8 : 1.25));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 0.62 : 1.15));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
-renderer.shadowMap.enabled = !lowPower;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = false;
+renderer.shadowMap.type = THREE.BasicShadowMap;
 renderer.info.autoReset = true;
 let webglLost = false;
 canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); webglLost = true; window.__NY_WEBGL_LOST__ = true; console.error('3D graphics context lost; reducing rendering load is required.'); });
@@ -107,7 +107,7 @@ const concrete = new THREE.MeshStandardMaterial({ color: 0x777a7e, roughness: 0.
 const photoTextureLoader = new THREE.TextureLoader();
 const photoTextures = { asphalt: null, brick: null };
 async function loadPhotographicSurfaces() {
-  const resolution = '2k';
+  if (lowPower) return;\n  const resolution = '2k';
   const sources = {
     asphalt: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/asphalt_05/asphalt_05_diff_${resolution}.jpg`,
     brick: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/brick_wall_02/brick_wall_02_diff_${resolution}.jpg`
@@ -575,7 +575,7 @@ function addStreetGreenery() {
   const leafMats = [0x385b43,0x456b4a,0x55734a].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.92 }));
   const planterMat = new THREE.MeshStandardMaterial({ color: 0x77766f, roughness: 0.9 });
   const benchWood = new THREE.MeshStandardMaterial({ color: 0x654a36, roughness: 0.86 });
-  for (const x of [-11.5,11.5]) for (const z of [-82,-42,2,42,82,112]) {
+  const treeDepths = lowPower ? [-42, 42] : [-82,-42,2,42,82,112];\n  for (const x of [-11.5,11.5]) for (const z of treeDepths) {
     const planter = new THREE.Mesh(new THREE.BoxGeometry(2.5,.42,2.5),planterMat);
     planter.position.set(x,.18,z); scene.add(planter);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,3.2,9),trunkMat);
@@ -585,13 +585,13 @@ function addStreetGreenery() {
       branch.position.set(x+(k%2?-.45:.45),2.65,z+(k<2?-.25:.25));
       branch.rotation.z=(k%2?-.55:.55);branch.rotation.x=(k<2?-.38:.38);scene.add(branch);
     }
-    for(let k=0;k<8;k++){
+    for(let k=0;k<(lowPower?3:8);k++){
       const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(.82+(k%3)*.12,1),leafMats[k%3]);
       leaf.position.set(x+Math.sin(k*2.4)*.8,3.35+(k%3)*.45,z+Math.cos(k*2.4)*.8);
       leaf.scale.set(1,1.05,.95);leaf.castShadow=!lowPower;scene.add(leaf);
     }
   }
-  for (const z of [-24,26,94]) {
+  for (const z of (lowPower ? [] : [-24,26,94])) {
     const bench=new THREE.Group();
     const seat=new THREE.Mesh(new THREE.BoxGeometry(2.5,.14,.55),benchWood);seat.position.y=.58;bench.add(seat);
     const back=new THREE.Mesh(new THREE.BoxGeometry(2.5,.7,.12),benchWood);back.position.set(0,.95,-.2);bench.add(back);
@@ -751,7 +751,7 @@ function updateMovement(dt) {
   let strafeInput = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
   forwardInput += -touchAxes.y;
   // The on-screen stick and standard gamepad axes are mirrored by the current camera-facing convention.
-  strafeInput -= touchAxes.x;
+  strafeInput += touchAxes.x;
   let x = forward.x * forwardInput + right.x * strafeInput;
   let z = forward.z * forwardInput + right.z * strafeInput;
   const inputMagnitude = Math.min(1, Math.hypot(x, z));
@@ -895,7 +895,7 @@ window.__NY_SHOWDOWN__ = {
   actor: null
 };
 
-let accumulator = 0;
+let accumulator = 0;\nlet lastRenderAt = 0;
 function updateTraffic(dt) {
   for (const car of trafficCars) {
     car.object.position.z += car.speed * dt;
@@ -903,7 +903,7 @@ function updateTraffic(dt) {
     if (car.object.position.z < -124) car.object.position.z = 124;
   }
 }
-function frame() {
+function frame(timestamp = 0) {
   requestAnimationFrame(frame);
   if (webglLost) return;
   frameCount++;
@@ -931,7 +931,7 @@ function frame() {
     accumulator -= fixedStep;
   }
   if (started) { updateHud(); updateAmbientDialogue(lastFrameDelta); }
-  try { renderer.render(scene, camera); } catch (error) { window.__NY_RENDER_ERROR__ = error?.stack || String(error); console.error('Frame rendering failed:', error); }
+  if (!lowPower || timestamp - lastRenderAt >= 33) {\n    lastRenderAt = timestamp;\n    try { renderer.render(scene, camera); } catch (error) { window.__NY_RENDER_ERROR__ = error?.stack || String(error); console.error('Frame rendering failed:', error); }\n  }
 }
 frame();
 
@@ -1034,7 +1034,7 @@ function pollGamepad(dt) {
   if (!pad) { if (status) status.textContent = 'CONNECT A BLUETOOTH CONTROLLER'; touchAxes.x = 0; touchAxes.y = 0; return; }
   if (status) status.textContent = (pad.id || 'CONTROLLER').slice(0, 34).toUpperCase() + ' · CONNECTED';
   const dead = v => Math.abs(v) < 0.16 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.16) / 0.84);
-  touchAxes.x = -dead(pad.axes[0] || 0);
+  touchAxes.x = dead(pad.axes[0] || 0);
   touchAxes.y = dead(pad.axes[1] || 0);
   yaw -= dead(pad.axes[2] || 0) * dt * 2.6;
   pitch = THREE.MathUtils.clamp(pitch + dead(pad.axes[3] || 0) * dt * 1.8, 0.08, 0.72);
@@ -1089,6 +1089,6 @@ document.querySelector('#talk-button')?.addEventListener('click',interact);
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 1.65));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 0.62 : 1.15));
 });
 
