@@ -1,4 +1,4 @@
-import { Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight, FreeCamera, MeshBuilder, StandardMaterial, PBRMaterial, ShadowGenerator, Animation, Ray, PointerEventTypes, SceneLoader, Texture, TransformNode, DynamicTexture } from '@babylonjs/core';
+import { Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight, FreeCamera, MeshBuilder, StandardMaterial, ShadowGenerator, TransformNode, DynamicTexture } from '@babylonjs/core';
 import './style.css';
 
 const canvas = document.getElementById('renderCanvas');
@@ -28,10 +28,10 @@ shadows.bias = 0.0005;
 
 const mats = {};
 function mat(name, color, roughness=0.85, metallic=0) {
-  const m = new PBRMaterial(name, scene);
-  m.albedoColor = Color3.FromHexString(color);
-  m.roughness = roughness;
-  m.metallic = metallic;
+  const m = new StandardMaterial(name, scene);
+  m.diffuseColor = Color3.FromHexString(color);
+  m.specularColor = new Color3(metallic ? 0.32 : 0.12, metallic ? 0.32 : 0.12, metallic ? 0.32 : 0.12);
+  m.specularPower = Math.max(8, (1 - roughness) * 128);
   mats[name] = m;
   return m;
 }
@@ -417,7 +417,7 @@ function placeBuild(){
   const piece=MeshBuilder.CreateBox(ramp?'placed-ramp':'placed-wall',ramp?{width:5,height:.28,depth:5}:{width:5,height:3.2,depth:.3},scene);
   piece.position.copyFrom(ghost.position);piece.rotation.copyFrom(ghost.rotation);
   if(ramp)piece.rotation.x=-.34;
-  const pm=new PBRMaterial('placed-material',scene);pm.albedoColor=new Color3(.53,.66,.72);pm.roughness=.6;piece.material=pm;piece.checkCollisions=true;piece.receiveShadows=true;
+  const pm=new StandardMaterial('placed-material',scene);pm.diffuseColor=new Color3(.53,.66,.72);pm.specularPower=28;piece.material=pm;piece.checkCollisions=true;piece.receiveShadows=true;
   const buildObstacle={x:piece.position.x,z:piece.position.z,w:5,d:ramp?5:.3,h:ramp?2:3.2};
   piece.metadata={buildObstacle};
   buildingPieces.push(piece);obstacles.push(buildObstacle);
