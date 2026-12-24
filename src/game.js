@@ -670,6 +670,10 @@ function createBuildGhost(){
   const gm=new StandardMaterial('ghost-material',scene);gm.diffuseColor=new Color3(.25,.75,1);gm.alpha=.38;gm.emissiveColor=new Color3(.08,.3,.5);ghost.material=gm;
 }
 function placeBuild(){
+  // Ensure placement is deterministic even if the first render frame has not yet
+  // produced the preview (for example immediately after toggling build mode).
+  if(state.buildMode && (!ghost || ghostSlot!==state.slot)) createBuildGhost();
+  if(state.buildMode) updateBuildGhost();
   if(!ghost)return;
   if(state.materials<10){notify('NOT ENOUGH BUILD MATERIALS');return;}
   state.materials-=10;updateHUD();playSfx('build');
