@@ -605,7 +605,7 @@ async function buildWorld() {
   // Stream a fuller authored district on phones too. Keep the heavy skyline
   // and apartment set desktop-only, but don't reduce mobile to two placeholder assets.
   const keysToLoad = lowPower
-    ? ['storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior']
+    ? ['storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone']
     : ['apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'nycBuilding', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior', 'apartmentInterior'];
   const [results] = await Promise.all([
     Promise.allSettled(keysToLoad.map(async key => {
