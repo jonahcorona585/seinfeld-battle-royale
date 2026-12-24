@@ -69,11 +69,15 @@ test('authored city, rigged cast, third-person movement, and taxi all work', asy
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().vehicle)).toBeTruthy();
   const taxiBefore = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
+  await page.locator('#renderCanvas').focus();
   await page.keyboard.down('w');
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(550);
+  const taxiDuring = await page.evaluate(() => window.__NY_SHOWDOWN__.getState());
+  expect(taxiDuring.keys).toContain('KeyW');
+  await page.waitForTimeout(350);
   await page.keyboard.up('w');
   const taxiAfter = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
-  expect(Math.abs(taxiAfter[0] - taxiBefore[0]) + Math.abs(taxiAfter[2] - taxiBefore[2])).toBeGreaterThan(0.4);
+  expect(Math.abs(taxiAfter[0] - taxiBefore[0]) + Math.abs(taxiAfter[2] - taxiBefore[2]), JSON.stringify(taxiDuring.lastTaxiMovement)).toBeGreaterThan(0.4);
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().vehicle)).toBeFalsy();
   expect(errors).toEqual([]);
