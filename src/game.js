@@ -529,7 +529,7 @@ function createHumanoid(name, outfit, isPlayer=false){
   }
   const neck=MeshBuilder.CreateCylinder('neck',{height:.24,diameter:.19,tessellation:12},scene);
   neck.position.y=1.98;neck.material=mats.skin;neck.parent=root;
-  if(['Jerry','Peterman','Morty','Frank','George'].includes(name)){
+  if(['Peterman','Morty','Frank','George'].includes(name)){
     part('shirt-tie',[.105,.42,.055],[0,1.43,-.375],name==='Peterman'?mats.red:mats.dark);
     part('tie-knot',[.13,.12,.065],[0,1.69,-.38],name==='Peterman'?mats.red:mats.dark);
   }
@@ -598,6 +598,44 @@ function createHumanoid(name, outfit, isPlayer=false){
     hair.scaling.y=.18;hair.position.y=2.3;
   }else if(name==='Peterman'){
     hair.scaling.set(1.05,.38,.92);hair.position.y=2.4;
+  }
+  // More recognizable silhouette language for the principal cast.
+  if(name==='Jerry'){
+    part('jerry-sweater-neck',[.48,.12,.14],[0,1.88,-.29],mats.navy);
+    for(let curl=0;curl<7;curl++){
+      const angle=(curl/7)*Math.PI*2;
+      const wave=MeshBuilder.CreateSphere('jerry-hair-wave',{diameter:.13,segments:8},scene);
+      wave.position.set(Math.cos(angle)*.19,2.42,Math.sin(angle)*.16);
+      wave.material=mats.black;wave.parent=root;
+    }
+    const partLine=makeBox('jerry-hair-part',[.018,.08,.24],[.03,2.53,-.08],mats.concrete,root);
+  }else if(name==='George'){
+    hair.scaling.set(1,.2,.86);hair.position.y=2.34;
+    for(let side of [-1,1]){
+      const fringe=MeshBuilder.CreateCapsule('george-fringe',{height:.24,radius:.085,tessellation:8},scene);
+      fringe.position.set(side*.18,2.39,-.12);fringe.rotation.z=side*.4;fringe.material=mats.black;fringe.parent=root;
+    }
+  }else if(name==='Kramer'){
+    for(let tuft=0;tuft<11;tuft++){
+      const angle=tuft*2.399;
+      const spike=MeshBuilder.CreateSphere('kramer-hair-tuft',{diameter:.22,segments:8},scene);
+      spike.scaling.set(.8,1.45,.8);
+      spike.position.set(Math.cos(angle)*.2,2.49+((tuft%3)*.035),Math.sin(angle)*.17);
+      spike.material=mats.black;spike.parent=root;
+    }
+  }else if(name==='Elaine'){
+    const pony=MeshBuilder.CreateCapsule('elaine-hair-back',{height:.9,radius:.17,tessellation:10},scene);
+    pony.position.set(0,1.96,.15);pony.material=mats.black;pony.parent=root;
+    for(let lock=0;lock<4;lock++){
+      const strand=MeshBuilder.CreateCapsule('elaine-hair-strand',{height:.68,radius:.055,tessellation:8},scene);
+      strand.position.set((lock-1.5)*.12,1.78,.045);strand.material=mats.black;strand.parent=root;
+    }
+  }else if(name==='Newman'){
+    hair.scaling.set(1,.28,.9);hair.position.y=2.32;
+    for(let side of [-1,1]){
+      const sideburn=MeshBuilder.CreateCapsule('newman-sideburn',{height:.4,radius:.09,tessellation:8},scene);
+      sideburn.position.set(side*.22,2.15,.01);sideburn.material=mats.black;sideburn.parent=root;
+    }
   }
   if(name==='George'){root.scaling.set(1.08,.96,1.08);}
   if(name==='Kramer'){root.scaling.set(.92,1.12,.92);}
