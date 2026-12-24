@@ -326,14 +326,14 @@ async function buildWorld() {
   if (missing.length) throw new Error('Required authored 3D assets failed to load: ' + missing.join(', '));
 
   // The playable avenue is framed by authored storefronts, brownstones and apartment facades.
-  placeAsset('storefront', [-19, 0, 35], 8.2, Math.PI / 2, 'Monk’s Cafe');
-  placeAsset('storefront', [-19, 0, 55], 8.2, Math.PI / 2, 'storefront');
+  placeAsset('storefront', [-14.5, 0, 35], 9.5, Math.PI / 2, 'Monk’s Cafe');
+  placeAsset('storefront', [-14.5, 0, 55], 9.5, Math.PI / 2, 'storefront');
   makeSign("MONK'S CAFE", -11.2, 4.5, 35, 5.4, Math.PI / 2);
-  placeAsset('brownstone', [19, 0, 35], 18.5, -Math.PI / 2, 'brownstone');
-  placeAsset('brownstone', [19, 0, 55], 18.5, -Math.PI / 2, 'brownstone');
+  placeAsset('brownstone', [14.5, 0, 35], 13.5, Math.PI / 2, 'brownstone');
+  placeAsset('brownstone', [14.5, 0, 55], 13.5, Math.PI / 2, 'brownstone');
   makeSign("JERRY'S APT", 11.2, 4.8, 35, 5.1, -Math.PI / 2);
-  placeAsset('cityBuilding', [-19, 0, 75], 17, Math.PI / 2, 'apartment');
-  placeAsset('cityBuilding', [19, 0, 75], 17, -Math.PI / 2, 'apartment');
+  placeAsset('cityBuilding', [-15, 0, 75], 16.5, Math.PI / 2, 'apartment');
+  placeAsset('cityBuilding', [15, 0, 75], 16.5, -Math.PI / 2, 'apartment');
   if (loaded.has('nycBuilding')) placeAsset('nycBuilding', [-56, 0, 92], 35, 0, 'NYC landmark');
   if (loaded.has('apartmentTower')) placeAsset('apartmentTower', [56, 0, 92], 38, 0, 'tower');
 
