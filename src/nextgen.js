@@ -377,14 +377,24 @@ function frame() {
 }
 frame();
 
+const worldPromise = buildWorld();
+worldPromise.then(() => {
+  setStatus('City ready', 100);
+  requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
+}).catch(error => {
+  window.__NY_LOAD_ERROR__ = error?.stack || String(error);
+  setStatus('CITY ASSET LOAD FAILED', 100);
+  console.error('The authored city could not be loaded', error);
+});
+
 async function startGame() {
   if (started) return;
   const button = document.querySelector('#enter-world');
   button?.setAttribute('disabled', 'true');
   document.querySelector('#loading-screen')?.classList.remove('done');
-  setStatus('Loading the city', 5);
+  setStatus('Preparing your character', 55);
   try {
-    await buildWorld();
+    await worldPromise;
     const chosen = document.querySelector('#character-select')?.value || 'Jerry';
     setStatus('Creating your character', 55);
     await addPlayer(chosen);
@@ -458,5 +468,4 @@ window.addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8));
 });
-setStatus('Ready when you are', 100);
-requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
+
