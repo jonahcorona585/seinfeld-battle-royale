@@ -122,17 +122,13 @@ function addBuilding(x,z,w,d,h,material,kind='block') {
       const wx=x-w/2+1.7+col*3.1;
       for(const side of [-1,1]){
         const surface=z+side*d/2,wy=floor*3.05+1.3;
-        makeBox('window-frame',[1.58,1.78,.13],[wx,wy,surface+side*.05],mats.dark,root);
-        makeBox('window-sill',[1.68,.12,.22],[wx,wy-.88,surface+side*.05],mats.stone,root);
-        makeBox('window',[1.35,1.55,.07],[wx,wy,surface+side*.12],mats.glass,root);
+        makeBox('window',[1.35,1.55,.07],[wx,wy,surface+side*.08],mats.glass,root);
       }
     }
     for(let col=0;col<Math.max(2,Math.floor(d/5.2));col++){
       const wz=z-d/2+1.7+col*3.1;
       for(const side of [-1,1]){
         const surface=x+side*w/2,wy=floor*3.05+1.3;
-        makeBox('window-frame-side',[.13,1.78,1.58],[surface+side*.05,wy,wz],mats.dark,root);
-        makeBox('window-sill-side',[.22,.12,1.68],[surface+side*.05,wy-.88,wz],mats.stone,root);
         makeBox('window-side',[.07,1.55,1.35],[surface+side*.12,wy,wz],mats.glass,root);
       }
     }
