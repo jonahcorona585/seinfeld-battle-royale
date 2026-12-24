@@ -185,7 +185,10 @@ function createCity(){
   }
   // Traffic props create scale and a lived-in street scene.
   for(let i=-5;i<=5;i++){
-    const x=i*39,root=new TransformNode('yellow-city-taxi',scene);root.position.set(x,0,10);
+    const eastbound=i%2===0;
+    const x=i*39,root=new TransformNode('yellow-city-taxi',scene);
+    root.position.set(x,0,eastbound?-4:4);
+    root.rotation.y=eastbound?-Math.PI/2:Math.PI/2;
     makeBox('taxi-body',[2.4,1.25,5.2],[0,.72,0],i%2?mats.yellow:mats.dark,root);
     makeBox('taxi-roof',[2.1,.7,2.7],[0,1.65,0],mats.dark,root);
     makeBox('taxi-windshield',[2,.62,.08],[0,1.75,-1.38],mats.glass,root);
@@ -195,7 +198,7 @@ function createCity(){
       const wheel=MeshBuilder.CreateCylinder('taxi-wheel',{diameter:.72,height:.24,tessellation:12},scene);
       wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.25,.45,z);wheel.material=mats.dark;wheel.parent=root;
     }
-    vehicles.push({root,speed:0});
+    vehicles.push({root,speed:eastbound?7:-7,cruiseSpeed:eastbound?7:-7});
   }
 }
 createCity();
@@ -789,6 +792,14 @@ function updatePlayer(dt){
   document.getElementById('clock-label').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
 }
 function updateLoot(dt){for(const item of lootItems){item.phase+=dt*1.7;item.mesh.rotation.y+=dt*.8;item.mesh.position.y=.85+Math.sin(item.phase)*.18;item.ring.rotation.y-=dt*.6;}}
+function updateTraffic(dt){
+  for(const vehicle of vehicles){
+    if(state.vehicle===vehicle)continue;
+    vehicle.root.position.x+=vehicle.cruiseSpeed*dt;
+    if(vehicle.cruiseSpeed>0&&vehicle.root.position.x>245)vehicle.root.position.x=-245;
+    else if(vehicle.cruiseSpeed<0&&vehicle.root.position.x< -245)vehicle.root.position.x=245;
+  }
+}
 function updateNpcs(dt){
   if(!state.active||state.paused)return;
   for(const n of npcs){
@@ -804,13 +815,13 @@ function updateNpcs(dt){
 let last=performance.now();
 engine.runRenderLoop(()=>{
   const now=performance.now(),dt=Math.min(.04,(now-last)/1000);last=now;
-  updatePlayer(dt);updateNpcs(dt);updateLoot(dt);drawMinimap();
+  updatePlayer(dt);updateTraffic(dt);updateNpcs(dt);updateLoot(dt);drawMinimap();
   if(state.toastTimer>0){state.toastTimer-=dt;if(state.toastTimer<=0)toast.classList.remove('show');}
   scene.render();
 });
 window.addEventListener('resize',()=>engine.resize());
 updateHUD();
 
-window.__NY_SHOWDOWN__ = { scene, engine, getPlayerPosition: () => player.root.position.asArray(), setPlayerPosition: (x,z) => player.root.position.set(x,0,z), getState: () => ({ active: state.active, paused: state.paused, interior: state.interior, vehicle: Boolean(state.vehicle), character: selectedCharacter }) };
+window.__NY_SHOWDOWN__ = { scene, engine, getPlayerPosition: () => player.root.position.asArray(), setPlayerPosition: (x,z) => player.root.position.set(x,0,z), getState: () => ({ active: state.active, paused: state.paused, interior: state.interior, vehicle: Boolean(state.vehicle), character: selectedCharacter }), getVehiclePositions: () => vehicles.map(v => v.root.position.asArray()) };
 window.setInterval(saveGame,15000);
 window.addEventListener('beforeunload',saveGame);
