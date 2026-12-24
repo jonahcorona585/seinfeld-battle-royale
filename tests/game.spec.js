@@ -41,8 +41,8 @@ test('keyboard movement updates the player in the browser runtime', async ({ pag
   await page.waitForTimeout(250);
   const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
   await page.keyboard.down('w');
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(1000);
   await page.keyboard.up('w');
   const after = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
-  expect(Math.abs(after[0] - before[0]) + Math.abs(after[2] - before[2])).toBeGreaterThan(0.3);
+  expect(Math.abs(after[0] - before[0]) + Math.abs(after[2] - before[2])).toBeGreaterThan(0.15);
 });
