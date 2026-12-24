@@ -135,6 +135,53 @@ function createCity(){
 }
 createCity();
 
+function buildRoom(name,cx,cz,style){
+  const floorMat=style==='cafe'?mats.wood:mats.concrete;
+  makeBox(name+'-floor',[17,.35,15],[cx,.2,cz],floorMat);
+  makeBox(name+'-back-wall',[17,7.5,.35],[cx,3.95,cz-7.5],mats.stone);
+  makeBox(name+'-left-wall',[.35,7.5,15],[cx-8.5,3.95,cz],mats.stone);
+  makeBox(name+'-right-wall',[.35,7.5,15],[cx+8.5,3.95,cz],mats.stone);
+  makeBox(name+'-front-left',[6,7.5,.35],[cx-5.5,3.95,cz+7.5],mats.stone);
+  makeBox(name+'-front-right',[6,7.5,.35],[cx+5.5,3.95,cz+7.5],mats.stone);
+  makeBox(name+'-ceiling',[17,.25,15],[cx,7.8,cz],mats.dark);
+  if(style==='cafe'){
+    makeBox('cafe-counter',[8,1.15,1.25],[cx,1.0,cz-5.2],mats.wood);
+    makeBox('cafe-counter-top',[8.2,.16,1.4],[cx,1.65,cz-5.2],mats.white);
+    for(let i=-2;i<=2;i++){
+      const tableX=cx+i*3.1;
+      makeBox('cafe-table',[2.1,.18,1.6],[tableX,1.45,cz+1.3],mats.wood);
+      for(const side of [-1,1]) makeBox('cafe-seat',[.55,.65,.55],[tableX+side*1.25,.55,cz+1.3],mats.red);
+    }
+    for(let i=0;i<5;i++){
+      const stool=MeshBuilder.CreateCylinder('counter-stool',{height:.75,diameter:.5},scene);
+      stool.position.set(cx-3.3+i*1.65,.55,cz-3.9);stool.material=mats.dark;
+    }
+    makeBox('cafe-menu-board',[5,1.6,.18],[cx,5.6,cz-7.25],mats.dark);
+    makeBox('cafe-booth',[6,1.15,1.2],[cx-4,.75,cz+5.3],mats.red);
+  }else{
+    makeBox('apartment-rug',[8,.05,5],[cx, .4,cz+1],mats.red);
+    makeBox('apartment-sofa',[5,1.25,1.5],[cx-3,.95,cz+3],mats.navy);
+    makeBox('apartment-sofa-back',[5,1.3,.35],[cx-3,1.5,cz+3.55],mats.navy);
+    makeBox('apartment-coffee-table',[3,.3,1.6],[cx,1.05,cz+1],mats.wood);
+    makeBox('apartment-tv',[3,1.8,.25],[cx+6,2.0,cz-4.8],mats.dark);
+    makeBox('apartment-tv-stand',[4,.7,1],[cx+6,.65,cz-4.8],mats.wood);
+    makeBox('apartment-kitchen',[5,1.2,1.2],[cx-4,1.0,cz-5.4],mats.white);
+    makeBox('apartment-kitchen-top',[5,.16,1.3],[cx-4,1.68,cz-5.4],mats.dark);
+    makeBox('apartment-window',[5,2.8,.12],[cx+2,4.2,cz-7.25],mats.glass);
+    makeBox('apartment-desk',[2.8,.18,1.4],[cx+5,1.5,cz+4.5],mats.wood);
+    makeBox('apartment-chair',[.8,1.1,.8],[cx+5,.95,cz+5.7],mats.dark);
+  }
+  const sign=MeshBuilder.CreatePlane(name+'-room-label',{width:6,height:1},scene);
+  sign.position.set(cx,6.6,cz+7.28);
+  const texture=new DynamicTexture(name+'-room-label-text',{width:512,height:96},scene,false);
+  texture.drawText(style==='cafe'?"MONK'S CAFE":"JERRY'S APARTMENT",null,67,'bold 48px Arial','#fff','#273849',true);
+  const labelMat=new StandardMaterial(name+'-label-material',scene);
+  labelMat.diffuseTexture=texture;labelMat.emissiveColor=new Color3(.5,.5,.5);labelMat.backFaceCulling=false;sign.material=labelMat;
+}
+buildRoom('monks-interior',235,235,'cafe');
+buildRoom('apartment-interior',235,190,'apartment');
+
+
 // Detailed procedural humanoid rigs serve as temporary original characters until bespoke skinned assets are integrated.
 function createHumanoid(name, outfit, isPlayer=false){
   const root=new TransformNode(name,scene);
@@ -184,7 +231,7 @@ for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
   const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
 }
 
-const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null};
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,interior:null,returnPosition:null};
 const keys=new Set();
 const buildingPieces=[];
 let ghost=null;
@@ -274,11 +321,22 @@ function placeBuild(){
   notify('STRUCTURE PLACED');
 }
 function interact(){
-  if(state.nearby){notify('YOU SAY HELLO TO '+state.nearby.toUpperCase()+'.');return;}
+  if(state.interior){
+    player.root.position.copyFrom(state.returnPosition||Vector3.Zero());
+    state.interior=null;state.returnPosition=null;
+    notify('BACK ON THE STREETS OF MANHATTAN');return;
+  }
   const p=player.root.position;
   const landmark=[["MONK'S CAFE",-27.5,-27.5],["JERRY'S APARTMENT",27.5,27.5],["BODEGA",-82.5,82.5],["PETERMAN'S",82.5,-82.5]].sort((a,b)=>Math.hypot(p.x-a[1],p.z-a[2])-Math.hypot(p.x-b[1],p.z-b[2]))[0];
-  if(Math.hypot(p.x-landmark[1],p.z-landmark[2])<17)notify('EXPLORE '+landmark[0]+' · INTERIORS COMING IN THE NEXT WORLD PASS');
-  else notify('NOTHING TO INTERACT WITH HERE YET');
+  if(Math.hypot(p.x-landmark[1],p.z-landmark[2])<17){
+    if(landmark[0]==="MONK'S CAFE"||landmark[0]==="JERRY'S APARTMENT"){
+      state.returnPosition=p.clone();
+      state.interior=landmark[0];
+      player.root.position.set(235,0,landmark[0]==="MONK'S CAFE"?240:195);
+      state.yaw=Math.PI;notify('ENTERED '+landmark[0]+' · PRESS E TO EXIT');
+    }else notify('WELCOME TO '+landmark[0]);
+  }else if(state.nearby)notify('YOU SAY HELLO TO '+state.nearby.toUpperCase()+'.');
+  else notify('TAKE A LOOK AROUND. THE CITY IS YOURS.');
 }
 function updateBuildGhost(){
   if(!state.buildMode)return;
