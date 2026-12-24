@@ -54,9 +54,9 @@ const lootItems=[];
 function addBuilding(x,z,w,d,h,material,kind='block') {
   const root=new TransformNode('building-root',scene);
   const base=makeBox(kind,[w,h,d],[x,h/2,z],material,root);
-  base.checkCollisions=true;
+  base.checkCollisions=true;shadows.addShadowCaster(base);
   obstacles.push({x,z,w,d,h});
-  const roof=makeBox('roofline',[w+0.5,0.45,d+0.5],[x,h+0.2,z],mats.concrete,root);
+  const roof=makeBox('roofline',[w+0.5,0.45,d+0.5],[x,h+0.2,z],mats.concrete,root);shadows.addShadowCaster(roof);
   for(let floor=1;floor<h/3.1;floor++){
     for(let col=0;col<Math.max(2,Math.floor(w/3.2));col++){
       const wx=x-w/2+1.7+col*3.1;
@@ -89,8 +89,8 @@ function buildCentralPark(center){
   const pond=MeshBuilder.CreateCylinder('park-pond',{height:.18,diameter:8,tessellation:32},scene);pond.position.set(center.x,.28,center.z);pond.material=mats.glass;
   const rim=MeshBuilder.CreateTorus('pond-rim',{diameter:8.4,thickness:.22,tessellation:32},scene);rim.position.set(center.x,.3,center.z);rim.material=mats.sidewalk;
   for(const x of [-14,-7,7,14])for(const z of [-14,14]){
-    const trunk=MeshBuilder.CreateCylinder('park-tree-trunk',{height:3.2,diameter:.35},scene);trunk.position.set(center.x+x,1.8,center.z+z);trunk.material=mats.wood;
-    const crown=MeshBuilder.CreateSphere('park-tree-crown',{diameter:4.1,segments:10},scene);crown.position.set(center.x+x,4,center.z+z);crown.material=mats.green;
+    const trunk=MeshBuilder.CreateCylinder('park-tree-trunk',{height:3.2,diameter:.35},scene);trunk.position.set(center.x+x,1.8,center.z+z);trunk.material=mats.wood;shadows.addShadowCaster(trunk);
+    const crown=MeshBuilder.CreateSphere('park-tree-crown',{diameter:4.1,segments:10},scene);crown.position.set(center.x+x,4,center.z+z);crown.material=mats.green;shadows.addShadowCaster(crown);
   }
   for(const z of [-6,6])for(const side of [-1,1]){
     makeBox('park-bench-seat',[2.3,.18,.7],[center.x+side*8,.85,center.z+z],mats.wood);
