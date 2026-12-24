@@ -35,6 +35,11 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   await expect(page.locator('#inventory-menu')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#inventory-menu')).toBeHidden();
+  await page.evaluate(() => window.__NY_SHOWDOWN__.setPlayerPosition(-40, -27.5));
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().interior)).toBe("MONK'S CAFE");
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().interior)).toBe(null);
   expect(pageErrors).toEqual([]);
 });
 
