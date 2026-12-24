@@ -109,8 +109,8 @@ const photoTextures = { asphalt: null, brick: null };
 async function loadPhotographicSurfaces() {
   const resolution = '2k';
   const sources = {
-    asphalt: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/asphalt_05_diff_${resolution}.jpg`,
-    brick: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/brick_wall_02_diff_${resolution}.jpg`
+    asphalt: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/asphalt_05/asphalt_05_diff_${resolution}.jpg`,
+    brick: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/brick_wall_02/brick_wall_02_diff_${resolution}.jpg`
   };
   const entries = await Promise.allSettled(Object.entries(sources).map(async ([key, url]) => {
     const texture = await photoTextureLoader.loadAsync(url);
