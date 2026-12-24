@@ -189,9 +189,35 @@ function createHumanoid(name, outfit, isPlayer=false){
   torso.position.y=1.42; torso.material=outfit; torso.parent=root; torso.receiveShadows=true;
   const hips=part('waist',[0.58,0.28,0.34],[0,0.92,0],mats.dark);
   const head=MeshBuilder.CreateSphere('head',{diameter:0.48,segments:16},scene); head.position.y=2.2; head.material=mats.skin; head.parent=root;
-  const hair=MeshBuilder.CreateSphere('hair',{diameter:0.51,segments:12},scene); hair.scaling.y=.45; hair.position.y=2.38; hair.material=mats.black; hair.parent=root;
+  const hair=MeshBuilder.CreateSphere('hair',{diameter:0.51,segments:12},scene);
+  hair.scaling.y=name==='Kramer'?.72:name==='Elaine'?.58:.45;
+  hair.position.y=name==='Kramer'?2.48:2.38;
+  hair.material=name==='Newman'?mats.dark:mats.black;hair.parent=root;
   const eyeMat=mats.dark;
-  for(const x of [-.105,.105]){const eye=MeshBuilder.CreateSphere('eye',{diameter:.045,segments:8},scene);eye.position.set(x,2.23,-.22);eye.material=eyeMat;eye.parent=root;}
+  for(const x of [-.105,.105]){
+    const eye=MeshBuilder.CreateSphere('eye',{diameter:.045,segments:8},scene);eye.position.set(x,2.23,-.22);eye.material=eyeMat;eye.parent=root;
+    if(['George','Jerry','Kramer'].includes(name)){
+      const frame=MeshBuilder.CreateTorus('eyewear-frame',{diameter:.16,thickness:.018,tessellation:16},scene);
+      frame.position.set(x,2.23,-.235);frame.material=mats.dark;frame.parent=root;
+    }
+  }
+  const nose=MeshBuilder.CreateSphere('nose',{diameter:.09,segments:8},scene);nose.scaling.set(.7,.8,1.15);nose.position.set(0,2.14,-.25);nose.material=mats.skin;nose.parent=root;
+  const mouth=part('mouth',[.13,.025,.025],[0,2.06,-.245],mats.red);
+  if(name==='Kramer'){
+    for(const side of [-1,1]){const curl=MeshBuilder.CreateSphere('wild-hair',{diameter:.28,segments:8},scene);curl.position.set(side*.23,2.3,.02);curl.material=mats.black;curl.parent=root;}
+  }else if(name==='Elaine'){
+    for(const side of [-1,1]){const lock=MeshBuilder.CreateCapsule('long-hair-lock',{height:.78,radius:.12},scene);lock.position.set(side*.24,1.94,.02);lock.material=mats.black;lock.parent=root;}
+  }else if(name==='George'){
+    for(const side of [-1,1]){const sideHair=MeshBuilder.CreateSphere('side-hair',{diameter:.23,segments:8},scene);sideHair.scaling.set(.8,1.2,1);sideHair.position.set(side*.22,2.24,.02);sideHair.material=mats.black;sideHair.parent=root;}
+  }else if(name==='Frank'){
+    hair.scaling.y=.18;hair.position.y=2.3;
+  }else if(name==='Peterman'){
+    hair.scaling.set(1.05,.38,.92);hair.position.y=2.4;
+  }
+  if(name==='George'){root.scaling.set(1.08,.96,1.08);}
+  if(name==='Kramer'){root.scaling.set(.92,1.12,.92);}
+  if(name==='Newman'){root.scaling.set(1.13,1.02,1.08);}
+  if(name==='Peterman'){root.scaling.set(1.02,1.1,1.0);}
   const arms=[],legs=[];
   for(const side of [-1,1]){
     const armPivot=new TransformNode('arm-pivot',scene);armPivot.position.set(side*.42,1.76,0);armPivot.parent=root;
