@@ -405,7 +405,25 @@ function placeBuild(){
   if(buildingPieces.length>35){buildingPieces.shift().dispose();obstacles.pop();}
   notify(ramp?'RAMP PLACED':'WALL PLACED');
 }
+function showDialogue(name){
+  const lines={
+    Jerry:"I was aiming for a quiet day. Somehow the entire block has become part of the story.",
+    George:"There are too many decisions in this city. I just wanted to find a parking spot.",
+    Elaine:"I have places to be, people to see, and absolutely no patience for this sidewalk.",
+    Kramer:"I have an idea. It is either brilliant or a terrible idea. Usually both.",
+    Newman:"The mail route has taken me to some very interesting corners of this neighborhood.",
+    Puddy:"Yeah. Just enjoying the day.",
+    Peterman:"Every street corner is a little adventure waiting to be discovered.",
+    Frank:"I need a minute. Maybe two. Then we'll see what happens."
+  };
+  document.getElementById('dialogue-name').textContent=name.toUpperCase();
+  document.getElementById('dialogue-line').textContent=lines[name]||"Nice day to explore the neighborhood, isn't it?";
+  document.getElementById('dialogue-panel').classList.remove('hidden');
+}
+function closeDialogue(){document.getElementById('dialogue-panel').classList.add('hidden');}
+document.getElementById('dialogue-close').addEventListener('click',closeDialogue);
 function interact(){
+  if(!document.getElementById('dialogue-panel').classList.contains('hidden')){closeDialogue();return;}
   if(state.vehicle){
     player.root.position.copyFrom(state.vehicle.root.position.add(new Vector3(2,0,0)));
     state.vehicle=null;state.vehicleSpeed=0;notify('EXITED VEHICLE');return;
@@ -426,7 +444,7 @@ function interact(){
       player.root.position.set(235,0,landmark[0]==="MONK'S CAFE"?240:195);
       state.yaw=Math.PI;notify('ENTERED '+landmark[0]+' · PRESS E TO EXIT');
     }else notify('WELCOME TO '+landmark[0]);
-  }else if(state.nearby)notify('YOU SAY HELLO TO '+state.nearby.toUpperCase()+'.');
+  }else if(state.nearby)showDialogue(state.nearby);
   else notify('TAKE A LOOK AROUND. THE CITY IS YOURS.');
 }
 function updateBuildGhost(){
