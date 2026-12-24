@@ -237,9 +237,19 @@ function createHumanoid(name, outfit, isPlayer=false){
   weapon.rotation.x=-.08;
   return {root,arms,legs,torso,weapon};
 }
-const player=createHumanoid('player-avatar',mats.navy,true);
+let selectedCharacter='Jerry';
+const playerOutfits={Jerry:mats.navy,George:mats.red,Elaine:mats.green,Kramer:mats.yellow,Newman:mats.dark,Puddy:mats.red,Peterman:mats.navy,Frank:mats.dark};
+let player=createHumanoid(selectedCharacter,playerOutfits[selectedCharacter],true);
 player.root.position.set(0,0,0);
 player.root.getChildMeshes().forEach(m=>shadows.addShadowCaster(m));
+document.getElementById('character-select').addEventListener('change',e=>{
+  selectedCharacter=e.target.value;
+  const position=player.root.position.clone();
+  player.root.dispose();
+  player=createHumanoid(selectedCharacter,playerOutfits[selectedCharacter],true);
+  player.root.position.copyFrom(position);
+  player.root.getChildMeshes().forEach(m=>shadows.addShadowCaster(m));
+});
 const npcs=[];
 function spawnLoot(){
   const drops=[[-12,18,'ammo'],[15,-16,'medkit'],[-68,-12,'materials'],[72,18,'ammo'],[-122,78,'medkit'],[128,-118,'materials'],[15,82,'ammo'],[-175,-38,'materials'],[178,72,'medkit'],[-18,-125,'ammo'],[118,145,'materials'],[-138,-142,'medkit']];
