@@ -151,6 +151,35 @@ function addBuilding(x,z,w,d,h,material,kind='block') {
       }
     }
   }
+  // Street-facing entrances, stone stoops and framed shopfronts add the layered,
+  // lived-in scale of a real Manhattan neighborhood.
+  for(const side of [-1,1]){
+    const faceZ=z+side*(d/2+.11);
+    makeBox('recessed-entry-door',[1.25,2.45,.12],[x-w*.27,1.34,faceZ],mats.wood,root);
+    makeBox('entry-door-glass',[.72,1.2,.035],[x-w*.27,1.72,faceZ-side*.08],mats.blueglass,root);
+    makeBox('entry-door-transom',[1.45,.32,.12],[x-w*.27,2.72,faceZ],mats.glass,root);
+    for(const edge of [-1,1])makeBox('entry-stone-jamb',[.16,2.7,.22],[x-w*.27+edge*.73,1.42,faceZ],mats.stone,root);
+    makeBox('entry-stone-header',[1.65,.18,.24],[x-w*.27,2.82,faceZ],mats.stone,root);
+    for(let step=0;step<3;step++)makeBox('stoop-step',[1.9,.18,.72],[x-w*.27,.12+step*.18,faceZ+side*(.5+step*.25)],mats.concrete,root);
+    makeBox('shopfront-sign-panel',[w*.64,.55,.16],[x+w*.15,3.35,faceZ],mats.dark,root);
+    for(let col=0;col<Math.max(2,Math.floor(w/4));col++){
+      const count=Math.max(2,Math.floor(w/4));
+      const sx=x-w*.29+col*(w*.58/(count-1));
+      makeBox('shopfront-mullion',[.055,2.15,.12],[sx,1.55,faceZ+side*.05],mats.dark,root);
+    }
+  }
+  // Window reveals and stone sills catch daylight and break up flat wall planes.
+  for(let floor=1;floor<h/4.5;floor+=2){
+    const wy=floor*3.05+1.3;
+    for(let col=0;col<Math.max(2,Math.floor(w/3.2));col++){
+      const wx=x-w/2+1.7+col*3.1;
+      for(const side of [-1,1]){
+        const surface=z+side*(d/2+.14);
+        makeBox('window-sill',[1.55,.11,.22],[wx,wy-.86,surface],mats.stone,root);
+        makeBox('window-lintel',[1.55,.1,.18],[wx,wy+.86,surface],mats.stone,root);
+      }
+    }
+  }
   // Masonry belt courses, window lintels and occasional fire escapes give each block a
   // recognizable New York tenement silhouette without relying on external assets.
   for(let floor=1;floor<h/4.5;floor+=2){
@@ -222,6 +251,26 @@ function createCity(){
       const trunk=MeshBuilder.CreateCylinder('tree-trunk',{height:2.8,diameter:0.38},scene); trunk.position.set(tx,1.5,tz); trunk.material=mats.wood;
       const crown=MeshBuilder.CreateSphere('tree-crown',{diameter:3.4,segments:8},scene); crown.position.set(tx,3.6,tz); crown.material=mats.green;
       makeBox('planter',[2.5,0.6,2.5],[tx,0.45,tz],mats.concrete);
+    }
+  }
+  // Manhattan street furniture: hydrants, utility covers, bins and pedestrian
+  // crossing marks make the avenues feel inhabited at ground level.
+  for(let x=-220;x<=220;x+=110){
+    for(let z=-220;z<=220;z+=110){
+      const cover=MeshBuilder.CreateCylinder('manhole-cover',{diameter:1.35,height:.045,tessellation:24},scene);
+      cover.position.set(x+5,.055,z+5);cover.material=mats.dark;
+      const rim=MeshBuilder.CreateTorus('manhole-rim',{diameter:1.42,thickness:.055,tessellation:24},scene);
+      rim.position.set(x+5,.08,z+5);rim.material=mats.concrete;
+      const hydrant=MeshBuilder.CreateCylinder('fire-hydrant',{height:.9,diameter:.38,tessellation:12},scene);
+      hydrant.position.set(x+11,.48,z+13);hydrant.material=mats.red;shadows.addShadowCaster(hydrant);
+      const cap=MeshBuilder.CreateSphere('hydrant-cap',{diameter:.34,segments:10},scene);
+      cap.position.set(x+11,.98,z+13);cap.material=mats.red;cap.scaling.y=.5;
+      const bin=MeshBuilder.CreateCylinder('street-bin',{height:1.15,diameter:.68,tessellation:12},scene);
+      bin.position.set(x-11,.6,z+13);bin.material=mats.dark;
+      for(let stripe=0;stripe<5;stripe++){
+        const mark=makeBox('crosswalk-stripe',[.72,.035,4.2],[x+13+stripe*1.15,.055,z+20],mats.white);
+        mark.receiveShadows=true;
+      }
     }
   }
   // Signature storefronts are intentionally prominent and easy to find.
