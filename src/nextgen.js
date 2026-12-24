@@ -31,6 +31,7 @@ const skyMaterial = new THREE.ShaderMaterial({
     }`
 });
 scene.add(new THREE.Mesh(skyGeometry, skyMaterial));
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 650);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 1.65));
 renderer.setSize(innerWidth, innerHeight);
