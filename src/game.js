@@ -60,6 +60,46 @@ mat('glass','#497286',0.18,0.2); mat('yellow','#f2c65d',0.55); mat('white','#e8e
 mat('red','#b94e3e'); mat('green','#4f7865'); mat('dark','#202a35'); mat('skin','#d8ad8a');
 mat('navy','#344c70'); mat('denim','#344c70'); mat('black','#202329'); mat('wood','#76533d');
 mat('neon','#e5b95c',0.35,0.1);
+
+// Reusable hand-painted facade atlases add masonry and architectural rhythm to the
+// procedural blockout while keeping the scene self-contained and lightweight.
+function createFacadeMaterial(name,baseColor,jointColor,pattern){
+  const texture=new DynamicTexture('facade-texture-'+name,{width:512,height:512},scene,false);
+  const ctx=texture.getContext();
+  ctx.fillStyle=baseColor;ctx.fillRect(0,0,512,512);
+  ctx.strokeStyle=jointColor;ctx.lineWidth=2;
+  if(pattern==='brick'){
+    for(let row=0;row<16;row++){
+      const y=row*32,offset=row%2?40:0;
+      ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(512,y);ctx.stroke();
+      for(let x=-offset;x<512;x+=80)ctx.strokeRect(x,y,80,32);
+    }
+  }else if(pattern==='stone'){
+    for(let row=0;row<8;row++){
+      const y=row*64,offset=row%2?56:0;
+      ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(512,y);ctx.stroke();
+      for(let x=-offset;x<512;x+=112)ctx.strokeRect(x,y,112,64);
+    }
+  }else{
+    for(let x=0;x<=512;x+=128){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,512);ctx.stroke();}
+    for(let y=0;y<=512;y+=128){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(512,y);ctx.stroke();}
+  }
+  ctx.globalAlpha=.12;
+  for(let x=12;x<512;x+=47){ctx.fillStyle='#ffffff';ctx.fillRect(x,0,1,512);}
+  ctx.globalAlpha=1;
+  texture.update();
+  const material=new StandardMaterial('facade-material-'+name,scene);
+  material.diffuseTexture=texture;
+  material.specularColor=new Color3(.055,.055,.055);
+  material.specularPower=12;
+  return material;
+}
+const facadeMaterials={
+  brick:createFacadeMaterial('brick','#9b6652','#70473d','brick'),
+  stone:createFacadeMaterial('stone','#b3a18a','#887762','stone'),
+  concrete:createFacadeMaterial('concrete','#a6a9a8','#7f8585','concrete'),
+  dark:createFacadeMaterial('dark','#303c49','#202a35','concrete')
+};
 const makeBox = (name, size, pos, material, parent=null) => {
   const mesh = MeshBuilder.CreateBox(name,{width:size[0],height:size[1],depth:size[2]},scene);
   mesh.position.set(...pos); mesh.material=material; if(parent) mesh.parent=parent;
@@ -73,7 +113,7 @@ const lootItems=[];
 
 function addBuilding(x,z,w,d,h,material,kind='block') {
   const root=new TransformNode('building-root',scene);
-  const base=makeBox(kind,[w,h,d],[x,h/2,z],material,root);
+  const base=makeBox(kind,[w,h,d],[x,h/2,z],facadeMaterials[material.name]||material,root);
   base.checkCollisions=true;shadows.addShadowCaster(base);
   obstacles.push({x,z,w,d,h});
   const roof=makeBox('roofline',[w+0.5,0.45,d+0.5],[x,h+0.2,z],mats.concrete,root);shadows.addShadowCaster(roof);
@@ -81,15 +121,19 @@ function addBuilding(x,z,w,d,h,material,kind='block') {
     for(let col=0;col<Math.max(2,Math.floor(w/3.2));col++){
       const wx=x-w/2+1.7+col*3.1;
       for(const side of [-1,1]){
-        const wz=z+side*(d/2+0.025);
-        const win=makeBox('window',[1.35,1.55,0.07],[wx,floor*3.05+1.3,wz],mats.blueglass,root);
-        win.material=mats.glass;
+        const surface=z+side*d/2,wy=floor*3.05+1.3;
+        makeBox('window-frame',[1.58,1.78,.13],[wx,wy,surface+side*.05],mats.dark,root);
+        makeBox('window-sill',[1.68,.12,.22],[wx,wy-.88,surface+side*.05],mats.stone,root);
+        makeBox('window',[1.35,1.55,.07],[wx,wy,surface+side*.12],mats.glass,root);
       }
     }
     for(let col=0;col<Math.max(2,Math.floor(d/5.2));col++){
       const wz=z-d/2+1.7+col*3.1;
       for(const side of [-1,1]){
-        makeBox('window-side',[0.07,1.55,1.35],[x+side*(w/2+0.025),floor*3.05+1.3,wz],mats.blueglass,root);
+        const surface=x+side*w/2,wy=floor*3.05+1.3;
+        makeBox('window-frame-side',[.13,1.78,1.58],[surface+side*.05,wy,wz],mats.dark,root);
+        makeBox('window-sill-side',[.22,.12,1.68],[surface+side*.05,wy-.88,wz],mats.stone,root);
+        makeBox('window-side',[.07,1.55,1.35],[surface+side*.12,wy,wz],mats.glass,root);
       }
     }
   }
