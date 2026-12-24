@@ -440,7 +440,7 @@ window.__NY_SHOWDOWN__ = {
   scene, camera, renderer,
   getPlayerPosition: () => playerPosition.toArray(),
   getCameraPosition: () => camera.position.toArray(),
-  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, interior: currentInterior, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length, keys: [...keys], lastKeyCode }),
+  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, interior: currentInterior, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length, keys: [...keys], lastKeyCode, collisionAtPlayer: blocked(playerPosition.x, playerPosition.z), blockingColliders: colliders.filter(c => playerPosition.x + playerRadius > c.minX && playerPosition.x - playerRadius < c.maxX && playerPosition.z + playerRadius > c.minZ && playerPosition.z - playerRadius < c.maxZ), playerPosition: playerPosition.toArray() }),
   actor: null
 };
 
