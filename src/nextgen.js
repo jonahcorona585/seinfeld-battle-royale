@@ -99,8 +99,50 @@ const asphaltTexture = new THREE.CanvasTexture(asphaltCanvas);
 asphaltTexture.wrapS = asphaltTexture.wrapT = THREE.RepeatWrapping;
 asphaltTexture.repeat.set(28, 28);
 asphaltTexture.colorSpace = THREE.SRGBColorSpace;
-const asphalt = new THREE.MeshStandardMaterial({ map: asphaltTexture, color: 0x85888b, roughness: 0.94 });
-const concrete = new THREE.MeshStandardMaterial({ color: 0x686c72, roughness: 0.94 });
+const asphalt = new THREE.MeshStandardMaterial({ map: asphaltTexture, color: 0xb0b1b0, roughness: 0.96 });
+const concrete = new THREE.MeshStandardMaterial({ color: 0x777a7e, roughness: 0.94 });
+const photoTextureLoader = new THREE.TextureLoader();
+const photoTextures = { asphalt: null, brick: null };
+async function loadPhotographicSurfaces() {
+  const sources = {
+    asphalt: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_05_diff_2k.jpg',
+    brick: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_02_diff_2k.jpg'
+  };
+  const entries = await Promise.allSettled(Object.entries(sources).map(async ([key, url]) => {
+    const texture = await photoTextureLoader.loadAsync(url);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    photoTextures[key] = texture;
+    return key;
+  }));
+  if (photoTextures.asphalt) {
+    photoTextures.asphalt.repeat.set(24, 24);
+    asphalt.map = photoTextures.asphalt;
+    asphalt.needsUpdate = true;
+  }
+  if (photoTextures.brick) {
+    photoTextures.brick.repeat.set(2.2, 5.5);
+  }
+  const failed = entries.filter(x => x.status === 'rejected');
+  if (failed.length) console.warn('Some CC0 photographic surface maps could not be loaded; procedural fallback retained.', failed);
+}
+function applyFacadePhoto(object) {
+  if (!photoTextures.brick) return;
+  object.traverse(node => {
+    if (!node.isMesh || !node.material) return;
+    const apply = material => {
+      if (!material || material.map || /glass|window|metal|roof|door|sign/i.test(material.name || '')) return material;
+      const facade = material.clone();
+      facade.map = photoTextures.brick;
+      facade.color.multiplyScalar(0.9);
+      facade.roughness = Math.max(facade.roughness ?? 0.8, 0.82);
+      facade.needsUpdate = true;
+      return facade;
+    };
+    node.material = Array.isArray(node.material) ? node.material.map(apply) : apply(node.material);
+  });
+}
 const paint = new THREE.MeshStandardMaterial({ color: 0xe6dfc8, roughness: 0.82 });
 const darkGlass = new THREE.MeshPhysicalMaterial({ color: 0x172b3a, roughness: 0.22, metalness: 0.32, clearcoat: 0.6 });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), asphalt);
@@ -159,6 +201,7 @@ function placeAsset(key, position, targetHeight, rotation = 0, label = '') {
   const size = new THREE.Vector3(); box.getSize(size);
   const scale = targetHeight / Math.max(size.y, 0.01);
   object.scale.setScalar(scale);
+  applyFacadePhoto(object);
   object.position.set(position[0], -box.min.y * scale, position[2]);
   object.rotation.y = rotation;
   object.updateMatrixWorld(true);
@@ -273,7 +316,10 @@ function nearestNpc() {
 async function buildWorld() {
   setStatus('Loading authored New York assets', 10);
   const keysToLoad = ['apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'nycBuilding', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior', 'apartmentInterior'];
-  const results = await Promise.allSettled(keysToLoad.map(loadAsset));
+  const [results] = await Promise.all([
+    Promise.allSettled(keysToLoad.map(loadAsset)),
+    loadPhotographicSurfaces()
+  ]);
   const loaded = new Set(results.flatMap((r, i) => r.status === 'fulfilled' ? [keysToLoad[i]] : []));
   const required = ['storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone'];
   const missing = required.filter(key => !loaded.has(key));
@@ -290,6 +336,18 @@ async function buildWorld() {
   placeAsset('cityBuilding', [19, 0, 75], 17, -Math.PI / 2, 'apartment');
   if (loaded.has('nycBuilding')) placeAsset('nycBuilding', [-56, 0, 92], 35, 0, 'NYC landmark');
   if (loaded.has('apartmentTower')) placeAsset('apartmentTower', [56, 0, 92], 38, 0, 'tower');
+
+  // Extend both sides into connected blocks rather than leaving the avenue surrounded by empty ground.
+  // The same authored GLBs are reused with varied scale, spacing and facade orientation.
+  const blockDepths = [-102, -80, -58, -36, -14, 8, 82, 104];
+  blockDepths.forEach((z, index) => {
+    const leftKey = index % 3 === 0 ? 'storefront' : index % 3 === 1 ? 'brownstone' : 'cityBuilding';
+    const rightKey = index % 3 === 1 ? 'storefront' : index % 3 === 2 ? 'brownstone' : 'cityBuilding';
+    const leftHeight = leftKey === 'brownstone' ? 17 + (index % 2) * 2 : leftKey === 'storefront' ? 9.2 : 22 + (index % 3) * 3;
+    const rightHeight = rightKey === 'brownstone' ? 17 + (index % 2) * 2 : rightKey === 'storefront' ? 9.2 : 22 + ((index + 1) % 3) * 3;
+    placeAsset(leftKey, [-19.5, 0, z], leftHeight, Math.PI / 2, 'left block building');
+    placeAsset(rightKey, [19.5, 0, z], rightHeight, -Math.PI / 2, 'right block building');
+  });
 
   // Cutaway interiors are real 3D sets, entered through the corresponding street doors.
   if (loaded.has('cafeInterior')) {
