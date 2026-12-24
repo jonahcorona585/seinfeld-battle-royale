@@ -482,6 +482,7 @@ async function buildWorld() {
         const block = new THREE.Mesh(new THREE.BoxGeometry(8.5, h, 15), fallbackFacade);
         block.position.set(x, h / 2, z);
         block.castShadow = !lowPower; block.receiveShadow = true; scene.add(block);
+        colliders.push({ minX: x - 4.3, maxX: x + 4.3, minZ: z - 7.5, maxZ: z + 7.5, label: 'photo-textured city building' });
         const floors = Math.floor((h - 3) / 2.8);
         for (let floor = 0; floor < floors; floor++) for (let column = 0; column < 4; column++) {
           windowDummy.position.set(x < 0 ? x + 4.29 : x - 4.29, 2.2 + floor * 2.8, z - 5.7 + column * 3.8);
