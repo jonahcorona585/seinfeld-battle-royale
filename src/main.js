@@ -549,3 +549,5 @@ setTimeout(()=>document.getElementById('loading-screen').remove(),750);
 updateHUD();
 
 window.__NY_SHOWDOWN__ = { scene, engine, getPlayerPosition: () => player.root.position.asArray(), getState: () => ({ active: state.active, paused: state.paused, interior: state.interior, vehicle: Boolean(state.vehicle) }) };
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
