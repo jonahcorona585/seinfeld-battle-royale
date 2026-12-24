@@ -80,6 +80,26 @@ function addBuilding(x,z,w,d,h,material,kind='block') {
   return root;
 }
 
+function buildCentralPark(center){
+  const lawn=MeshBuilder.CreateGround('central-park-lawn',{width:35,height:35,subdivisions:2},scene);lawn.position.set(center.x,.18,center.z);lawn.material=mats.green;lawn.receiveShadows=true;
+  makeBox('park-path-north',[31,.08,3],[center.x,.25,center.z-11],mats.sidewalk);
+  makeBox('park-path-south',[31,.08,3],[center.x,.25,center.z+11],mats.sidewalk);
+  makeBox('park-path-east',[3,.08,18],[center.x+12,.25,center.z],mats.sidewalk);
+  makeBox('park-path-west',[3,.08,18],[center.x-12,.25,center.z],mats.sidewalk);
+  const pond=MeshBuilder.CreateCylinder('park-pond',{height:.18,diameter:8,tessellation:32},scene);pond.position.set(center.x,.28,center.z);pond.material=mats.glass;
+  const rim=MeshBuilder.CreateTorus('pond-rim',{diameter:8.4,thickness:.22,tessellation:32},scene);rim.position.set(center.x,.3,center.z);rim.material=mats.sidewalk;
+  for(const x of [-14,-7,7,14])for(const z of [-14,14]){
+    const trunk=MeshBuilder.CreateCylinder('park-tree-trunk',{height:3.2,diameter:.35},scene);trunk.position.set(center.x+x,1.8,center.z+z);trunk.material=mats.wood;
+    const crown=MeshBuilder.CreateSphere('park-tree-crown',{diameter:4.1,segments:10},scene);crown.position.set(center.x+x,4,center.z+z);crown.material=mats.green;
+  }
+  for(const z of [-6,6])for(const side of [-1,1]){
+    makeBox('park-bench-seat',[2.3,.18,.7],[center.x+side*8,.85,center.z+z],mats.wood);
+    makeBox('park-bench-back',[2.3,.85,.16],[center.x+side*8,1.25,center.z+z+.28],mats.wood);
+  }
+  makeBox('park-court',[11,.08,7],[center.x+5,.28,center.z-5],mats.dark);
+  makeBox('park-court-line',[.08,.02,7],[center.x+5,.34,center.z-5],mats.white);
+  makeBox('park-court-line',[11,.02,.08],[center.x+5,.34,center.z-5],mats.white);
+}
 function createCity(){
   // Long avenues and cross streets form a walkable Manhattan-style grid.
   for(let a=-220;a<=220;a+=55){
@@ -93,6 +113,7 @@ function createCity(){
   for(let bx=-3;bx<=3;bx++) for(let bz=-3;bz<=3;bz++){
     const x=bx*55+27.5, z=bz*55+27.5;
     makeBox('sidewalk-plaza',[36,0.22,36],[x,0.12,z],mats.sidewalk);
+    if(bx===1&&bz===0){buildCentralPark(new Vector3(x,0,z));continue;}
     const h=18+((Math.abs(bx*7+bz*11)%5)*5);
     const width=18+(Math.abs(bx+bz)%3)*3;
     addBuilding(x,z,width,width,h,[mats.brick,mats.stone,mats.concrete,mats.dark][Math.abs(bx*3+bz*5)%4]);
