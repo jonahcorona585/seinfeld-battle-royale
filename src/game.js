@@ -302,9 +302,32 @@ function createCity(){
     makeBox('taxi-windshield',[2,.62,.08],[0,1.75,-1.38],mats.glass,root);
     makeBox('taxi-rear-window',[2,.62,.08],[0,1.75,1.38],mats.glass,root);
     makeBox('taxi-sign',[.7,.25,.42],[0,2.12,0],mats.yellow,root);
+    // Distinct NYC cab details: wraparound glazing, door seams, bumpers,
+    // chrome grille, mirrors, handles and illuminated lenses.
+    for(const side of [-1,1]){
+      makeBox('taxi-side-window',[.055,.62,2.45],[side*1.205,1.72,0],mats.blueglass,root);
+      makeBox('taxi-front-door-seam',[.045,.92,.045],[side*1.225,.88,-.55],mats.dark,root);
+      makeBox('taxi-rear-door-seam',[.045,.92,.045],[side*1.225,.88,.78],mats.dark,root);
+      makeBox('taxi-door-handle',[.07,.07,.28],[side*1.255,1.15,.1],mats.concrete,root);
+      makeBox('taxi-side-mirror',[.22,.15,.34],[side*1.35,1.83,-1.45],mats.dark,root);
+      makeBox('taxi-front-indicator',[.07,.18,.35],[side*1.24,.82,-2.58],mats.yellow,root);
+      makeBox('taxi-tail-lamp',[.07,.36,.32],[side*1.24,.9,2.58],mats.red,root);
+    }
+    makeBox('taxi-front-bumper',[2.45,.22,.18],[0,.42,-2.63],mats.concrete,root);
+    makeBox('taxi-rear-bumper',[2.45,.22,.18],[0,.42,2.63],mats.concrete,root);
+    makeBox('taxi-grille',[.95,.42,.08],[0,.78,-2.65],mats.dark,root);
+    for(let bar=0;bar<5;bar++)makeBox('taxi-grille-slat',[.08,.34,.035],[-.36+bar*.18,.78,-2.705],mats.concrete,root);
+    for(const side of [-1,1]){
+      const headlamp=MeshBuilder.CreateSphere('taxi-headlamp',{diameter:.3,segments:12},scene);
+      headlamp.position.set(side*.92,.96,-2.66);headlamp.material=mats.white;headlamp.parent=root;
+      const tail=MeshBuilder.CreateBox('taxi-tail-lens',{width:.26,height:.34,depth:.08},scene);
+      tail.position.set(side*.95,.95,2.66);tail.material=mats.red;tail.parent=root;
+    }
     for(const z of [-1.85,1.85])for(const side of [-1,1]){
-      const wheel=MeshBuilder.CreateCylinder('taxi-wheel',{diameter:.72,height:.24,tessellation:12},scene);
+      const wheel=MeshBuilder.CreateCylinder('taxi-wheel',{diameter:.72,height:.24,tessellation:16},scene);
       wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.25,.45,z);wheel.material=mats.dark;wheel.parent=root;
+      const hub=MeshBuilder.CreateCylinder('taxi-hubcap',{diameter:.36,height:.255,tessellation:16},scene);
+      hub.rotation.z=Math.PI/2;hub.position.set(side*1.26,.45,z);hub.material=mats.concrete;hub.parent=root;
     }
     vehicles.push({root,speed:eastbound?7:-7,cruiseSpeed:eastbound?7:-7});
   }
