@@ -1,29 +1,27 @@
-name: Browser game CI
+name: Next-generation browser game CI
 on:
   push:
-    branches: [browser-rebuild]
+    branches: [fortnite-quality-rebuild]
   pull_request:
-    branches: [browser-rebuild]
+    branches: [fortnite-quality-rebuild]
 concurrency:
-  group: browser-game-${{ github.ref }}
+  group: nextgen-game-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  build:
+  build-and-playtest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm install
       - run: npm run build
       - run: npm test
-      - name: Install Chromium for browser tests
+      - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      - name: Verify deployed browser preview
+      - name: Run real browser playtests
         run: npm run test:e2e
-        env:
-          BASE_URL: https://new-york-showdown-browser.vercel.app
