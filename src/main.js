@@ -547,3 +547,5 @@ window.addEventListener('resize',()=>engine.resize());
 document.getElementById('loading-screen').style.opacity='0';
 setTimeout(()=>document.getElementById('loading-screen').remove(),750);
 updateHUD();
+
+window.__NY_SHOWDOWN__ = { scene, engine, getPlayerPosition: () => player.root.position.asArray(), getState: () => ({ active: state.active, paused: state.paused, interior: state.interior, vehicle: Boolean(state.vehicle) }) };
