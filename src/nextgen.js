@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { createCharacter } from 'ara3d';
 
 const canvas = document.querySelector('#renderCanvas');
 const scene = new THREE.Scene();
@@ -138,6 +137,8 @@ function makeSign(text, x, y, z, width = 5.4) {
 }
 
 let player = null, playerMixer = null, locomotion = null, selectedCharacter = 'Jerry';
+const npcs = [];
+const npcDialogue = { Jerry: 'What is the deal with the weather today?', George: 'I was in the pool! It was cold!', Elaine: 'Get out! That is unbelievable.', Kramer: 'Giddy up!' };
 let playerPosition = new THREE.Vector3(0, 0, 7);
 let verticalVelocity = 0, onGround = true, yaw = 0, pitch = 0.24;
 let taxi = null, inTaxi = false, taxiSpeed = 0;
@@ -171,10 +172,11 @@ const cast = {
   }
 };
 
-async function buildCharacter(name, detail = 'high') {
+async function buildCharacter(name, detail = 'high', animations = ['idle', 'walk', 'run', 'jump']) {
+  const { createCharacter } = await import('ara3d');
   const spec = cast[name] || cast.Jerry;
   const actor = await createCharacter({ kind: 'ara-character', version: 1, params: spec.params }, {
-    detail, animations: ['idle', 'walk', 'run', 'jump'], colors: spec.colors,
+    detail, animations, colors: spec.colors,
     onProgress: (label, fraction) => setStatus(`Building ${name.toUpperCase()} · ${label}`, 18 + fraction * 20)
   });
   return actor;
@@ -189,20 +191,11 @@ async function addPlayer(name) {
   scene.add(player);
   playerMixer = new THREE.AnimationMixer(player);
   locomotion = actor.locomotion(playerMixer);
-  const idle = actor.clip('idle');
-  if (idle) playerMixer.clipAction(idle).play();
+  
   window.__NY_SHOWDOWN__.actor = actor;
   selectedCharacter = name;
   const select = document.querySelector('#character-select');
   if (select) select.value = name;
-}
-
-function addFallbackBuilding(x, z, width, height, depth, color) {
-  const geo = new THREE.BoxGeometry(width, height, depth);
-  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.88 });
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.position.set(x, height / 2, z); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
-  colliders.push({ minX: x - width/2, maxX: x + width/2, minZ: z - depth/2, maxZ: z + depth/2, label: 'building' });
 }
 
 async function buildWorld() {
@@ -210,15 +203,18 @@ async function buildWorld() {
   const keysToLoad = ['cityBlock', 'apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster'];
   const results = await Promise.allSettled(keysToLoad.map(loadAsset));
   const loaded = new Set(results.flatMap((r, i) => r.status === 'fulfilled' ? [keysToLoad[i]] : []));
+  const required = ['storefront', 'cityBuilding', 'taxi', 'dumpster'];
+  const missing = required.filter(key => !loaded.has(key));
+  if (missing.length) throw new Error('Required authored 3D assets failed to load: ' + missing.join(', '));
   if (loaded.has('storefront')) {
     placeAsset('storefront', [0, 0, -31], 8.2, 0, 'Monk’s Cafe');
     placeAsset('storefront', [20, 0, -31], 8.2, 0, 'storefront');
     makeSign("MONK'S CAFE", 0, 4.5, -27.15, 5.4);
-  } else addFallbackBuilding(0, -36, 16, 8, 9, 0x8d6758);
+  }
   if (loaded.has('cityBuilding')) {
     placeAsset('cityBuilding', [-22, 0, -31], 17, 0, 'apartment');
     placeAsset('cityBuilding', [24, 0, 34], 17, Math.PI, 'apartment');
-  } else addFallbackBuilding(-22, -35, 14, 17, 10, 0x9b8575);
+  }
   if (loaded.has('apartmentTower')) placeAsset('apartmentTower', [48, 0, -48], 38, 0, 'tower');
   if (loaded.has('cityBlock')) {
     placeAsset('cityBlock', [-52, 0, 28], 22, Math.PI / 2, 'city block');
@@ -290,7 +286,8 @@ function updateMovement(dt) {
     player.position.copy(playerPosition);
     if (locomotion) locomotion.speed = moving ? speed : 0;
   }
-  if (playerMixer) playerMixer.update(dt);
+  if (playerMixer) { playerMixer.update(dt); window.__NY_SHOWDOWN__.actor?.update?.(dt); }
+  for (const npc of npcs) { npc.mixer.update(dt); npc.actor.update?.(dt); }
   window.__NY_SHOWDOWN__.playerPosition = playerPosition.toArray();
 }
 function updateCamera(dt) {
@@ -317,6 +314,8 @@ function interact() {
     player.position.copy(playerPosition); taxiSpeed = 0; notify('You stepped out of the cab.');
     return;
   }
+  const nearbyNpc = nearestNpc();
+  if (nearbyNpc) { notify(nearbyNpc.name + ': “' + (npcDialogue[nearbyNpc.name] || 'Hey, how are you?') + '”'); return; }
   if (nearestTaxi()) {
     inTaxi = true; gameMode = 'driving'; player.visible = false; notify('Taxi unlocked · WASD to drive · E to exit.');
     return;
@@ -338,7 +337,7 @@ window.__NY_SHOWDOWN__ = {
   scene, camera, renderer,
   getPlayerPosition: () => playerPosition.toArray(),
   getCameraPosition: () => camera.position.toArray(),
-  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player) }),
+  getState: () => ({ ready: worldReady, started, mode: gameMode, vehicle: inTaxi, character: selectedCharacter, assets: Object.keys(assetGroups), playerLoaded: Boolean(player), npcCount: npcs.length }),
   actor: null
 };
 
@@ -365,13 +364,18 @@ async function startGame() {
     const chosen = document.querySelector('#character-select')?.value || 'Jerry';
     setStatus('Creating your character', 55);
     await addPlayer(chosen);
+    const others = ['Jerry', 'George', 'Elaine', 'Kramer'].filter(name => name !== chosen);
+    const positions = [[-5, 0, 1, 0.4], [5, 0, -3, Math.PI - 0.4], [8, 0, 6, Math.PI]];
+    for (let i = 0; i < others.length; i++) {
+      setStatus('Bringing the neighborhood to life', 72 + i * 7);
+      await addNPC(others[i], positions[i]);
+    }
     setStatus('Finalizing the world', 95);
     started = true;
     document.querySelector('#title-screen')?.classList.add('hidden');
     document.querySelector('#hud')?.classList.remove('hidden');
     document.querySelector('#loading-screen')?.classList.add('done');
     notify('Welcome to New York. Explore at your own pace.');
-    if (matchMedia('(pointer:fine)').matches) canvas.requestPointerLock?.();
   } catch (error) {
     console.error('Game startup failed', error);
     setStatus('LOAD ERROR · ' + (error?.message || 'unknown error'), 100);
