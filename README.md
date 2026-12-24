@@ -8,7 +8,7 @@ A browser-native third-person 3D New York sandbox built with Babylon.js and Vite
 - Run `npm run dev` and open the local URL shown by Vite.
 - Run `npm run build` to create the static production site in `dist/`.
 - Run `npm test` for the build-output smoke test.
-- Run `npm run test:e2e` for headless Chromium startup and movement tests.
+- Run `npm run test:e2e` for headless Chromium startup, character selection, inventory, and movement tests. CI also checks the deployed Vercel preview.
 
 ## Controls
 - WASD: move; mouse: orbit camera / aim (click game to capture pointer)
