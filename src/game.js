@@ -252,10 +252,28 @@ buildRoom('apartment-interior',235,190,'apartment');
 function createHumanoid(name, outfit, isPlayer=false){
   const root=new TransformNode(name,scene);
   const part=(n,size,pos,material)=>makeBox(n,size,pos,material,root);
-  const torso=MeshBuilder.CreateCapsule('jacket',{height:1.05,radius:0.34,tessellation:12},scene);
+  const torso=MeshBuilder.CreateCapsule('jacket',{height:1.05,radius:0.34,tessellation:16},scene);
   torso.position.y=1.42; torso.material=outfit; torso.parent=root; torso.receiveShadows=true;
+  // Tailored shirt panels, lapels and small character-specific details make the cast
+  // read as people in recognizable outfits rather than identical colored mannequins.
+  part('shirt-front',[.34,.66,.075],[0,1.48,-.315],mats.white);
+  for(const side of [-1,1]){
+    const lapel=part('jacket-lapel',[.14,.48,.09],[side*.13,1.56,-.37],outfit);
+    lapel.rotation.z=side*.24;
+    const ear=MeshBuilder.CreateSphere('ear',{diameter:.15,segments:10},scene);
+    ear.position.set(side*.245,2.18,-.015);ear.scaling.set(.62,1, .7);ear.material=mats.skin;ear.parent=root;
+  }
+  const neck=MeshBuilder.CreateCylinder('neck',{height:.24,diameter:.19,tessellation:12},scene);
+  neck.position.y=1.98;neck.material=mats.skin;neck.parent=root;
+  if(['Jerry','Peterman','Morty','Frank','George'].includes(name)){
+    part('shirt-tie',[.105,.42,.055],[0,1.43,-.375],name==='Peterman'?mats.red:mats.dark);
+    part('tie-knot',[.13,.12,.065],[0,1.69,-.38],name==='Peterman'?mats.red:mats.dark);
+  }
+  if(name==='Elaine'){
+    const scarf=part('elaine-scarf',[.43,.12,.12],[0,1.88,-.31],mats.red);
+  }
   const hips=part('waist',[0.58,0.28,0.34],[0,0.92,0],mats.dark);
-  const head=MeshBuilder.CreateSphere('head',{diameter:0.48,segments:16},scene); head.position.y=2.2; head.material=mats.skin; head.parent=root;
+  const head=MeshBuilder.CreateSphere('head',{diameter:0.48,segments:20},scene); head.position.y=2.2; head.material=mats.skin; head.parent=root;
   const hair=MeshBuilder.CreateSphere('hair',{diameter:0.51,segments:12},scene);
   hair.scaling.y=name==='Kramer'?.72:name==='Elaine'?.58:.45;
   hair.position.y=name==='Kramer'?2.48:2.38;
@@ -268,7 +286,11 @@ function createHumanoid(name, outfit, isPlayer=false){
       frame.position.set(x,2.23,-.235);frame.material=mats.dark;frame.parent=root;
     }
   }
-  const nose=MeshBuilder.CreateSphere('nose',{diameter:.09,segments:8},scene);nose.scaling.set(.7,.8,1.15);nose.position.set(0,2.14,-.25);nose.material=mats.skin;nose.parent=root;
+  for(const x of [-.105,.105]){
+    const brow=MeshBuilder.CreateBox('eyebrow',{width:.13,height:.035,depth:.045},scene);
+    brow.position.set(x,2.31,-.235);brow.rotation.z=x<0?-.12:.12;brow.material=mats.black;brow.parent=root;
+  }
+  const nose=MeshBuilder.CreateSphere('nose',{diameter:.09,segments:10},scene);nose.scaling.set(.7,.8,1.15);nose.position.set(0,2.14,-.25);nose.material=mats.skin;nose.parent=root;
   const mouth=part('mouth',[.13,.025,.025],[0,2.06,-.245],mats.red);
   if(name==='Kramer'){
     for(const side of [-1,1]){const curl=MeshBuilder.CreateSphere('wild-hair',{diameter:.28,segments:8},scene);curl.position.set(side*.23,2.3,.02);curl.material=mats.black;curl.parent=root;}
@@ -305,19 +327,20 @@ function createHumanoid(name, outfit, isPlayer=false){
   }
   const weapon=makeBox('sidearm',[.13,.15,.48],[.43,1.14,-.28],mats.dark,root);
   weapon.rotation.x=-.08;
+  weapon.setEnabled(isPlayer);
   return {root,arms,legs,torso,weapon};
 }
 let selectedCharacter=document.getElementById('character-select').value||'Jerry';
 const playerOutfits={Jerry:mats.navy,George:mats.red,Elaine:mats.green,Kramer:mats.yellow,Newman:mats.dark,Puddy:mats.red,Peterman:mats.navy,Frank:mats.dark,Estelle:mats.red,Morty:mats.navy,Helen:mats.green,'Soup Vendor':mats.white};
 let player=createHumanoid(selectedCharacter,playerOutfits[selectedCharacter],true);
-player.root.position.set(0,0,0);
+player.root.position.set(0,0,0);player.root.rotation.y=Math.PI;
 player.root.getChildMeshes().forEach(m=>shadows.addShadowCaster(m));
 document.getElementById('character-select').addEventListener('change',e=>{
   selectedCharacter=e.target.value;
-  const position=player.root.position.clone();
+  const position=player.root.position.clone(),rotation=player.root.rotation.y;
   player.root.dispose();
   player=createHumanoid(selectedCharacter,playerOutfits[selectedCharacter],true);
-  player.root.position.copyFrom(position);
+  player.root.position.copyFrom(position);player.root.rotation.y=rotation;
   player.root.getChildMeshes().forEach(m=>shadows.addShadowCaster(m));
 });
 const npcs=[];
