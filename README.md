@@ -15,7 +15,7 @@ A browser-native third-person 3D New York sandbox built with Babylon.js and Vite
 - Shift: sprint; Ctrl + Shift: slide; Space: jump
 - Left mouse: fire; R: reload
 - Q: toggle wall building; hotbar 3/4: wall or ramp; R: rotate; F: edit/remove nearby piece
-- E: talk / interact / enter or exit interiors and taxis; 1–5: hotbar; M: expand map; Esc: pause
+- E: talk / interact / enter or exit interiors and taxis; I: inventory; 1–5: hotbar; M: expand map; Esc: pause
 - Touch devices: virtual joystick, swipe camera, and action buttons
 
 ## Current browser foundation
