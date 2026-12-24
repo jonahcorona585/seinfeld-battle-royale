@@ -42,6 +42,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const hemi = new THREE.HemisphereLight(0xdcecff, 0x33343a, 1.25);
 scene.add(hemi);
+const sunDirection = new THREE.Vector3(-0.48, 0.76, 0.34).normalize();
 const sun = new THREE.DirectionalLight(0xffe4c2, 3.1);
 sun.position.copy(sunDirection).multiplyScalar(120);
 sun.castShadow = true;
