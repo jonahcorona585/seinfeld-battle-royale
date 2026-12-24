@@ -316,6 +316,7 @@ window.addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
   if(e.code==='Escape'&&state.active&&!state.paused){pauseGame();return;}
   if(e.code==='KeyQ'&&state.active){toggleBuild();return;}
+  if(e.code==='KeyF'&&state.active){editNearestBuild();return;}
   if(e.code==='KeyR'&&state.active){if(state.buildMode)state.buildRotation+=Math.PI/2;else reload();return;}
   if(e.code==='KeyE'&&state.active)interact();
   if(e.code==='KeyM'&&state.active)document.getElementById('minimap-wrap').classList.toggle('expanded');
@@ -401,7 +402,9 @@ function placeBuild(){
   piece.position.copyFrom(ghost.position);piece.rotation.copyFrom(ghost.rotation);
   if(ramp)piece.rotation.x=-.34;
   const pm=new PBRMaterial('placed-material',scene);pm.albedoColor=new Color3(.53,.66,.72);pm.roughness=.6;piece.material=pm;piece.checkCollisions=true;piece.receiveShadows=true;
-  buildingPieces.push(piece);obstacles.push({x:piece.position.x,z:piece.position.z,w:ramp?5:5,d:ramp?5:.3,h:ramp?2:3.2});
+  const buildObstacle={x:piece.position.x,z:piece.position.z,w:5,d:ramp?5:.3,h:ramp?2:3.2};
+  piece.metadata={buildObstacle};
+  buildingPieces.push(piece);obstacles.push(buildObstacle);
   if(buildingPieces.length>35){buildingPieces.shift().dispose();obstacles.pop();}
   notify(ramp?'RAMP PLACED':'WALL PLACED');
 }
@@ -422,6 +425,15 @@ function showDialogue(name){
 }
 function closeDialogue(){document.getElementById('dialogue-panel').classList.add('hidden');}
 document.getElementById('dialogue-close').addEventListener('click',closeDialogue);
+function editNearestBuild(){
+  if(!buildingPieces.length){notify('NO STRUCTURES TO EDIT');return;}
+  let best=null,bestDistance=9;
+  for(const piece of buildingPieces){const d=Vector3.Distance(player.root.position,piece.position);if(d<bestDistance){best=piece;bestDistance=d;}}
+  if(!best){notify('MOVE CLOSER TO A STRUCTURE');return;}
+  const obstacle=best.metadata?.buildObstacle;
+  if(obstacle){const index=obstacles.indexOf(obstacle);if(index>=0)obstacles.splice(index,1);}
+  buildingPieces.splice(buildingPieces.indexOf(best),1);best.dispose();notify('STRUCTURE EDITED · PIECE REMOVED');
+}
 function interact(){
   if(!document.getElementById('dialogue-panel').classList.contains('hidden')){closeDialogue();return;}
   if(state.vehicle){
