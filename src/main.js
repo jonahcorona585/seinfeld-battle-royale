@@ -1,4 +1,4 @@
-import { Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight, FreeCamera, MeshBuilder, StandardMaterial, PBRMaterial, ShadowGenerator, Animation, Ray, PointerEventTypes, SceneLoader, Texture } from '@babylonjs/core';
+import { Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight, FreeCamera, MeshBuilder, StandardMaterial, PBRMaterial, ShadowGenerator, Animation, Ray, PointerEventTypes, SceneLoader, Texture, TransformNode, DynamicTexture, StandardMaterial } from '@babylonjs/core';
 import '@babylonjs/loaders';
 import './style.css';
 
@@ -52,7 +52,7 @@ ground.position.y=-0.08; ground.material=mats.asphalt; ground.receiveShadows=tru
 const obstacles=[];
 
 function addBuilding(x,z,w,d,h,material,kind='block') {
-  const root=new BABYLON.TransformNode('building-root',scene);
+  const root=new TransformNode('building-root',scene);
   const base=makeBox(kind,[w,h,d],[x,h/2,z],material,root);
   base.checkCollisions=true;
   obstacles.push({x,z,w,d,h});
@@ -117,7 +117,7 @@ function createCity(){
     const sign=makeBox('store-sign',[w-1,1.8,0.42],[p.x,7.5,p.z-d/2-0.4],p.color);
     const board=MeshBuilder.CreatePlane('sign-face',{width:w-1,height:1.8},scene);
     board.position.set(p.x,7.5,p.z-d/2-0.63); board.rotation.y=Math.PI;
-    const tex=new BABYLON.DynamicTexture('sign-text',{width:1024,height:128},scene,false);
+    const tex=new DynamicTexture('sign-text',{width:1024,height:128},scene,false);
     tex.drawText(p.name,null,87,'bold 68px Arial','#fff','transparent',true);
     const sm=new StandardMaterial('sign-material',scene); sm.diffuseTexture=tex; sm.emissiveColor=new Color3(0.8,0.8,0.8); sm.backFaceCulling=false;
     board.material=sm;
@@ -137,7 +137,7 @@ createCity();
 
 // Detailed procedural humanoid rigs serve as temporary original characters until bespoke skinned assets are integrated.
 function createHumanoid(name, outfit, isPlayer=false){
-  const root=new BABYLON.TransformNode(name,scene);
+  const root=new TransformNode(name,scene);
   const part=(n,size,pos,material)=>makeBox(n,size,pos,material,root);
   const torso=MeshBuilder.CreateCapsule('jacket',{height:1.05,radius:0.34,tessellation:12},scene);
   torso.position.y=1.42; torso.material=outfit; torso.parent=root; torso.receiveShadows=true;
@@ -148,10 +148,10 @@ function createHumanoid(name, outfit, isPlayer=false){
   for(const x of [-.105,.105]){const eye=MeshBuilder.CreateSphere('eye',{diameter:.045,segments:8},scene);eye.position.set(x,2.23,-.22);eye.material=eyeMat;eye.parent=root;}
   const arms=[],legs=[];
   for(const side of [-1,1]){
-    const armPivot=new BABYLON.TransformNode('arm-pivot',scene);armPivot.position.set(side*.42,1.76,0);armPivot.parent=root;
+    const armPivot=new TransformNode('arm-pivot',scene);armPivot.position.set(side*.42,1.76,0);armPivot.parent=root;
     const arm=MeshBuilder.CreateCapsule('arm',{height:.82,radius:.13},scene);arm.position.y=-.34;arm.material=outfit;arm.parent=armPivot;arms.push(armPivot);
     const hand=MeshBuilder.CreateSphere('hand',{diameter:.22,segments:8},scene);hand.position.y=-.72;hand.material=mats.skin;hand.parent=armPivot;
-    const legPivot=new BABYLON.TransformNode('leg-pivot',scene);legPivot.position.set(side*.19,.9,0);legPivot.parent=root;
+    const legPivot=new TransformNode('leg-pivot',scene);legPivot.position.set(side*.19,.9,0);legPivot.parent=root;
     const leg=MeshBuilder.CreateCapsule('trouser-leg',{height:.88,radius:.16},scene);leg.position.y=-.37;leg.material=isPlayer?mats.denim:mats.black;leg.parent=legPivot;legs.push(legPivot);
     const shoe=MeshBuilder.CreateBox('shoe',{width:.31,height:.15,depth:.48},scene);shoe.position.set(0,-.78,-.08);shoe.material=mats.dark;shoe.parent=legPivot;
   }
