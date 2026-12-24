@@ -7,6 +7,7 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   await expect(page.locator('#loading-screen')).toBeHidden();
   await expect(page.locator('#title-screen')).toBeVisible();
   await expect(page.locator('#play-button')).toBeVisible();
+  await page.locator('#character-select').selectOption('Kramer');
   await page.locator('#play-button').click();
   await expect(page.locator('#play-button')).toHaveText(/START SESSION/);
   await page.locator('#play-button').click();
@@ -22,6 +23,7 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   expect(result.width).toBeGreaterThan(0);
   expect(result.height).toBeGreaterThan(0);
   expect(result.sceneReady).toBeTruthy();
+  expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().character)).toBe('Kramer');
   expect(result.minimapReady).toBeTruthy();
   await page.keyboard.press('i');
   await expect(page.locator('#inventory-menu')).toBeVisible();
