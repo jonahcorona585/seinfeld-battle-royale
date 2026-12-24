@@ -3,7 +3,7 @@ on:
   push:
     branches: [fortnite-quality-rebuild]
   pull_request:
-    branches: [fortnite-quality-rebuild]
+    branches: [browser-rebuild]
 concurrency:
   group: nextgen-game-${{ github.ref }}
   cancel-in-progress: true
