@@ -379,18 +379,35 @@ async function addPlayer(name) {
 function addFallbackNPC(name, position) {
   const group = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: name === 'Kramer' ? 0xc99b72 : 0xd8ad88, roughness: 0.9 });
-  const palette = { Jerry: 0x657184, George: 0x59616a, Elaine: 0x8b5a43, Kramer: 0x4b5b66 };
+  const palette = { Jerry: 0x657184, George: 0x59616a, Elaine: 0x8b5a43, Kramer: 0x4b5b66, 'Street Vendor': 0x8a4d2f, 'Unhoused New Yorker': 0x5b625e, 'Neighborhood Resident': 0x536b70 };
   const coat = new THREE.MeshStandardMaterial({ color: palette[name] || palette.Jerry, roughness: 0.92 });
   const legsMat = new THREE.MeshStandardMaterial({ color: 0x303944, roughness: 0.95 });
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.72, 4, 8), coat); torso.position.y = 0.88; group.add(torso);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 10), skin); head.position.y = 1.57; group.add(head);
+  const faceMat = new THREE.MeshStandardMaterial({ color: 0x251e1a, roughness: 0.72 });
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),skin);nose.scale.set(.72,1.2,.72);nose.position.set(0,1.55,-.205);group.add(nose);
+  for(const eyeX of [-.075,.075]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),faceMat);eye.position.set(eyeX,1.61,-.207);group.add(eye);}
+  const browMat=new THREE.MeshStandardMaterial({color:name==='Kramer'?0x8a6747:0x45352c,roughness:.9});
+  for(const eyeX of [-.08,.08]){const brow=new THREE.Mesh(new THREE.BoxGeometry(.075,.018,.035),browMat);brow.position.set(eyeX,1.68,-.205);group.add(brow);}
+  const hairColors={Jerry:0x3b2b24,George:0x514033,Elaine:0x5a3927,Kramer:0x8a6747};
+  const hairMat=new THREE.MeshStandardMaterial({color:hairColors[name]||0x514033,roughness:.95});
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(name==='Kramer'?.29:.245,18,12,0,Math.PI*2,0,name==='George'?.27:.58),hairMat);
+  hair.position.set(0,name==='Kramer'?1.78:1.76,0);group.add(hair);
+  if(name==='Kramer'){for(let k=0;k<7;k++){const curl=new THREE.Mesh(new THREE.SphereGeometry(.09,8,7),hairMat);curl.position.set(Math.sin(k*1.1)*.2,1.75+Math.cos(k*1.1)*.08,Math.cos(k*1.1)*.17);group.add(curl);}}
   const limbs = [];
   for (const side of [-1, 1]) {
     const legPivot = new THREE.Group(); legPivot.position.set(side * 0.15, 0.58, 0); group.add(legPivot);
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.5, 3, 7), legsMat); leg.position.y = -0.26; legPivot.add(leg); limbs.push(legPivot);
   }
   group.position.set(position[0], 0, position[2]); group.rotation.y = position[3] ?? Math.PI; scene.add(group);
-  npcs.push({ name, actor: null, model: group, mixer: null, position: new THREE.Vector3(position[0], 0, position[2]), fallbackLimbs: limbs, phase: 0, direction: 1, speed: 0.8 + npcs.length * 0.12 });
+  npcs.push({ name, actor: null, model: group, mixer: null, position: new THREE.Vector3(position[0], 0, position[2]), fallbackLimbs: limbs, phase: 0, direction: 1, speed: name === 'Street Vendor' ? 0 : 0.34 + (npcs.length % 3) * 0.08 });
+  if(name==='Street Vendor'){
+    const cart=new THREE.Group(),metal=new THREE.MeshStandardMaterial({color:0x303b42,metalness:.55,roughness:.5}),red=new THREE.MeshStandardMaterial({color:0x9c3e32,roughness:.8});
+    const base=new THREE.Mesh(new THREE.BoxGeometry(1.35,.72,.72),metal);base.position.y=.65;cart.add(base);
+    const canopy=new THREE.Mesh(new THREE.BoxGeometry(1.65,.12,.95),red);canopy.position.y=1.35;cart.add(canopy);
+    for(const side of [-1,1]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.18,.055,8,16),metal);wheel.position.set(side*.48,.25,.4);cart.add(wheel);}
+    cart.position.set(position[0]+.9,0,position[2]);scene.add(cart);npcs[npcs.length-1].cart=cart;
+  }
 }
 async function addNPC(name, position) {
   if (lowPower) return addFallbackNPC(name, position);
@@ -502,6 +519,37 @@ function nearestNpc() {
   return nearest;
 }
 
+function addStreetGreenery() {
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x514033, roughness: 0.96 });
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x74604a, roughness: 1 });
+  const leafMats = [0x385b43,0x456b4a,0x55734a].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.92 }));
+  const planterMat = new THREE.MeshStandardMaterial({ color: 0x77766f, roughness: 0.9 });
+  const benchWood = new THREE.MeshStandardMaterial({ color: 0x654a36, roughness: 0.86 });
+  for (const x of [-11.5,11.5]) for (const z of [-82,-42,2,42,82,112]) {
+    const planter = new THREE.Mesh(new THREE.BoxGeometry(2.5,.42,2.5),planterMat);
+    planter.position.set(x,.18,z); scene.add(planter);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,3.2,9),trunkMat);
+    trunk.position.set(x,1.9,z); trunk.castShadow=!lowPower; scene.add(trunk);
+    for(let k=0;k<4;k++){
+      const branch=new THREE.Mesh(new THREE.CylinderGeometry(.055,.09,1.25,7),barkMat);
+      branch.position.set(x+(k%2?-.45:.45),2.65,z+(k<2?-.25:.25));
+      branch.rotation.z=(k%2?-.55:.55);branch.rotation.x=(k<2?-.38:.38);scene.add(branch);
+    }
+    for(let k=0;k<8;k++){
+      const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(.82+(k%3)*.12,1),leafMats[k%3]);
+      leaf.position.set(x+Math.sin(k*2.4)*.8,3.35+(k%3)*.45,z+Math.cos(k*2.4)*.8);
+      leaf.scale.set(1,1.05,.95);leaf.castShadow=!lowPower;scene.add(leaf);
+    }
+  }
+  for (const z of [-24,26,94]) {
+    const bench=new THREE.Group();
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(2.5,.14,.55),benchWood);seat.position.y=.58;bench.add(seat);
+    const back=new THREE.Mesh(new THREE.BoxGeometry(2.5,.7,.12),benchWood);back.position.set(0,.95,-.2);bench.add(back);
+    for(const x of [-.95,.95]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.12,.6,.45),planterMat);leg.position.set(x,.3,0);bench.add(leg);}
+    bench.position.set(11.5,0,z);bench.rotation.y=-Math.PI/2;scene.add(bench);
+  }
+}
+
 async function buildWorld() {
   setStatus('Loading authored New York assets', 10);
   // Stream a fuller authored district on phones too. Keep the heavy skyline
@@ -609,6 +657,8 @@ async function buildWorld() {
     }
     windowInstances.count = windowIndex; windowInstances.instanceMatrix.needsUpdate = true; scene.add(windowInstances);
   }
+
+  addStreetGreenery();
 
   // A distant skyline gives the avenue a Manhattan horizon.
   if (loaded.has('apartmentTower')) {
