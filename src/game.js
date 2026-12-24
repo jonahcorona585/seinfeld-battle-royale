@@ -830,6 +830,6 @@ engine.runRenderLoop(()=>{
 window.addEventListener('resize',()=>engine.resize());
 updateHUD();
 
-window.__NY_SHOWDOWN__ = { scene, engine, getPlayerPosition: () => player.root.position.asArray(), setPlayerPosition: (x,z) => player.root.position.set(x,0,z), getState: () => ({ active: state.active, paused: state.paused, interior: state.interior, vehicle: Boolean(state.vehicle), character: selectedCharacter }), getVehiclePositions: () => vehicles.map(v => v.root.position.asArray()) };
+window.__NY_SHOWDOWN__ = { scene, engine, getPlayerPosition: () => player.root.position.asArray(), setPlayerPosition: (x,z) => player.root.position.set(x,0,z), getState: () => ({ active: state.active, paused: state.paused, interior: state.interior, vehicle: Boolean(state.vehicle), character: selectedCharacter }), getVehiclePositions: () => vehicles.map(v => v.root.position.asArray()), getCameraPosition: () => camera.position.asArray() };
 window.setInterval(saveGame,15000);
 window.addEventListener('beforeunload',saveGame);
