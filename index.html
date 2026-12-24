@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#101923" />
+  <meta name="description" content="A free-roam 3D New York sandbox adventure." />
+  <title>New York Showdown — Free Roam</title>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="renderCanvas" aria-label="3D game view"></canvas>
+    <div id="loading-screen"><div class="loading-mark">NY</div><div class="loading-title">NEW YORK SHOWDOWN</div><div class="loading-sub">BUILDING THE CITY</div><div class="loading-track"><i></i></div></div>
+    <div id="title-screen" class="screen">
+      <div class="title-backdrop"></div>
+      <div class="title-content">
+        <div class="eyebrow">A NEW YORK FREE-ROAM EXPERIENCE</div>
+        <h1>NEW YORK<br><span>SHOWDOWN</span></h1>
+        <p>Explore the city. Find your own story.</p>
+        <button id="play-button" class="primary-button">ENTER THE CITY <b>→</b></button>
+        <div class="title-foot">SOLO SANDBOX <span>•</span> NO STORM <span>•</span> NO OBJECTIVES</div>
+      </div>
+    </div>
+    <div id="hud" class="hidden">
+      <div class="hud-top-left"><div class="brand-chip"><span class="brand-dot"></span> NYC <b>FREE ROAM</b></div><div class="location-chip" id="location-label">MIDTOWN</div></div>
+      <div class="hud-top-right"><div class="clock-chip" id="clock-label">12:00 PM</div><button class="icon-button" id="settings-button" aria-label="Settings">⚙</button></div>
+      <div class="crosshair"><i></i><i></i></div>
+      <div class="hud-bottom-left">
+        <div class="vital-row"><span>VITALITY</span><b id="health-value">100</b></div>
+        <div class="vital-track"><i id="health-fill"></i></div>
+        <div class="vital-row shield-row"><span>SHIELD</span><b id="shield-value">50</b></div>
+        <div class="vital-track shield-track"><i id="shield-fill"></i></div>
+      </div>
+      <div class="hud-bottom-center"><div class="control-hint">WASD <span>MOVE</span> &nbsp; SHIFT <span>SPRINT</span> &nbsp; SPACE <span>JUMP</span> &nbsp; E <span>INTERACT</span></div></div>
+      <div class="hud-bottom-right"><div class="weapon-card"><div class="weapon-icon">⌁</div><div><small>EQUIPPED</small><strong id="weapon-name">CITY PISTOL</strong></div><div class="ammo"><b id="ammo-count">12</b><small>/ 48</small></div></div><div class="hotbar" id="hotbar"><button class="hot-slot active" data-slot="1"><small>1</small>⌁</button><button class="hot-slot" data-slot="2"><small>2</small>▱</button><button class="hot-slot" data-slot="3"><small>3</small>▰</button><button class="hot-slot" data-slot="4"><small>4</small>▧</button><button class="hot-slot" data-slot="5"><small>5</small>✚</button></div></div>
+      <div id="toast" class="toast"></div>
+      <div id="interaction-prompt" class="interaction-prompt hidden">E &nbsp; INTERACT</div>
+      <div id="build-label" class="build-label hidden">BUILD MODE <span>Q TO EXIT</span> · LEFT CLICK PLACE · R ROTATE</div>
+      <div id="pause-menu" class="overlay hidden"><div class="menu-panel"><div class="eyebrow">NEW YORK SHOWDOWN</div><h2>PAUSED</h2><button id="resume-button" class="primary-button">RESUME</button><button id="restart-button" class="secondary-button">RESTART SESSION</button><div class="menu-note">ESC TO RETURN TO THE CITY</div></div></div>
+      <div id="settings-menu" class="overlay hidden"><div class="menu-panel"><div class="eyebrow">PREFERENCES</div><h2>SETTINGS</h2><label class="setting-row">Mouse sensitivity <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1"></label><label class="setting-row">Graphics quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Performance</option></select></label><button id="close-settings" class="primary-button">DONE</button></div></div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
