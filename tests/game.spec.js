@@ -43,7 +43,9 @@ test('authored city, rigged cast, third-person movement, and taxi all work', asy
     player: window.__NY_SHOWDOWN__.getPlayerPosition(),
     camera: window.__NY_SHOWDOWN__.getCameraPosition()
   }));
+  await page.locator('#renderCanvas').focus();
   await page.keyboard.down('w');
+  await page.waitForFunction(() => window.__NY_SHOWDOWN__.getState().keys.includes('KeyW'), null, { timeout: 3000 });
   await page.waitForTimeout(1100);
   await page.keyboard.up('w');
   const after = await page.evaluate(() => ({
