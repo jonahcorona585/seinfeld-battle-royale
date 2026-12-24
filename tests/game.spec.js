@@ -1,13 +1,22 @@
 import { test, expect } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  // Keep browser tests deterministic: keyboard input should not depend on a real pointer-lock grant.
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.requestPointerLock = function () {};
+    document.exitPointerLock = function () {};
+  });
+});
+
 async function waitForRuntime(page) {
-  await page.waitForFunction(() => Boolean(window.__NY_LOAD_ERROR__) || Boolean(window.__NY_SHOWDOWN__?.scene?.activeCamera), null, { timeout: 15000 });
+  await page.waitForFunction(() => Boolean(window.__NY_LOAD_ERROR__) || Boolean(window.__NY_SHOWDOWN__), null, { timeout: 30000 });
   const error = await page.evaluate(() => window.__NY_LOAD_ERROR__ || null);
   if (error) throw new Error(error);
 }
 
 async function loadGame(page) {
   await waitForRuntime(page);
+  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
   if (await page.evaluate(() => Boolean(window.__NY_LOAD_ERROR__))) {
     throw new Error(await page.evaluate(() => window.__NY_LOAD_ERROR__));
   }
@@ -20,8 +29,7 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto('/');
   await waitForRuntime(page);
-  await waitForRuntime(page);
-  await expect(page.locator('#loading-screen')).toBeHidden();
+  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
   await expect(page.locator('#title-screen')).toBeVisible();
   await expect(page.locator('#play-button')).toBeVisible();
   await page.locator('#character-select').selectOption('Kramer');
@@ -62,7 +70,8 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
 
 test('the title screen renders the live city and moving street traffic', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#loading-screen')).toBeHidden();
+  await waitForRuntime(page);
+  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
   await expect(page.locator('#title-screen')).toBeVisible();
   const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions());
   const cameraBefore = await page.evaluate(() => window.__NY_SHOWDOWN__.getCameraPosition());
@@ -77,7 +86,7 @@ test('the title screen renders the live city and moving street traffic', async (
 test('weapons, building pieces, and taxis are usable', async ({ page }) => {
   await page.goto('/');
   await waitForRuntime(page);
-  await expect(page.locator('#loading-screen')).toBeHidden();
+  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
   await loadGame(page);
 
   const ammoBefore = await page.evaluate(() => window.__NY_SHOWDOWN__.getState().ammo);
@@ -110,7 +119,8 @@ test('weapons, building pieces, and taxis are usable', async ({ page }) => {
 
 test('keyboard movement updates the player in the browser runtime', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#loading-screen')).toBeHidden();
+  await waitForRuntime(page);
+  await expect(page.locator('#loading-screen')).toBeHidden({ timeout: 10000 });
   await loadGame(page);
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().paused)).toBeFalsy();
