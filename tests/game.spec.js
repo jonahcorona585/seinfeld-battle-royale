@@ -1,7 +1,13 @@
 import { test, expect } from '@playwright/test';
 
+async function waitForRuntime(page) {
+  await page.waitForFunction(() => Boolean(window.__NY_LOAD_ERROR__) || Boolean(window.__NY_SHOWDOWN__?.scene?.activeCamera), null, { timeout: 15000 });
+  const error = await page.evaluate(() => window.__NY_LOAD_ERROR__ || null);
+  if (error) throw new Error(error);
+}
+
 async function loadGame(page) {
-  await expect.poll(() => Boolean(window.__NY_LOAD_ERROR__) || Boolean(window.__NY_SHOWDOWN__?.scene?.activeCamera)).toBeTruthy();
+  await waitForRuntime(page);
   if (await page.evaluate(() => Boolean(window.__NY_LOAD_ERROR__))) {
     throw new Error(await page.evaluate(() => window.__NY_LOAD_ERROR__));
   }
@@ -13,6 +19,8 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto('/');
+  await waitForRuntime(page);
+  await waitForRuntime(page);
   await expect(page.locator('#loading-screen')).toBeHidden();
   await expect(page.locator('#title-screen')).toBeVisible();
   await expect(page.locator('#play-button')).toBeVisible();
@@ -68,6 +76,7 @@ test('the title screen renders the live city and moving street traffic', async (
 
 test('weapons, building pieces, and taxis are usable', async ({ page }) => {
   await page.goto('/');
+  await waitForRuntime(page);
   await expect(page.locator('#loading-screen')).toBeHidden();
   await loadGame(page);
 
