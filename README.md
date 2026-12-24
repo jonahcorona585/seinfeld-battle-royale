@@ -34,3 +34,6 @@ A browser-native third-person 3D New York sandbox built with Babylon.js and Vite
 This remains an early playable browser foundation, not a finished Fortnite-quality game. Current characters and city assets are procedural original geometry, not final skinned production models. Remaining production work includes bespoke high-detail character models and animation sets, substantially richer city art and enterable buildings, a complete weapon and inventory system, robust combat feedback, advanced construction/editing, vehicle physics and traffic, ambient audio, save persistence, accessibility, mobile performance tuning, and broad real-device/browser testing.
 
 The goal is an original third-person sandbox inspired by the breadth of Fortnite's systems and presentation. It will not copy Fortnite's proprietary maps, assets, UI artwork, or protected content. No storm and no required objective remain intentional design constraints.
+
+
+Browser CI installs Chromium without system package updates to keep verification runs fast.
