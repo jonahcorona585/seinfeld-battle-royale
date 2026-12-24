@@ -7,6 +7,8 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   await expect(page.locator('#title-screen')).toBeVisible();
   await expect(page.locator('#play-button')).toBeVisible();
   await page.locator('#play-button').click();
+  await expect(page.locator('#play-button')).toHaveText(/START SESSION/);
+  await page.locator('#play-button').click();
   await expect(page.locator('#hud')).toBeVisible();
   await expect(page.locator('#title-screen')).toBeHidden();
   await page.waitForTimeout(1200);
@@ -25,6 +27,8 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
 
 test('keyboard movement updates the player in the browser runtime', async ({ page }) => {
   await page.goto('/');
+  await page.locator('#play-button').click();
+  await expect(page.locator('#play-button')).toHaveText(/START SESSION/);
   await page.locator('#play-button').click();
   await page.waitForTimeout(250);
   const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
