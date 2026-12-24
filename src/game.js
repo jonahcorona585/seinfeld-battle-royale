@@ -1,4 +1,15 @@
-import { Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight, FreeCamera, MeshBuilder, StandardMaterial, ShadowGenerator, TransformNode, DynamicTexture } from '@babylonjs/core';
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { Scene } from '@babylonjs/core/scene';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, antialias: true });
@@ -423,7 +434,17 @@ document.getElementById('close-settings').addEventListener('click',()=>{document
 document.getElementById('sensitivity').addEventListener('input',e=>state.sensitivity=Number(e.target.value));
 document.getElementById('audio-volume').addEventListener('input',e=>{state.audioVolume=Number(e.target.value);if(masterGain)masterGain.gain.value=state.audioVolume;});
 document.getElementById('quality').addEventListener('change',e=>{engine.setHardwareScalingLevel(e.target.value==='high'?1:e.target.value==='medium'?1.35:1.8);});
-document.addEventListener('pointerlockchange',()=>{if(state.active&&!state.paused&&!state.inventoryOpen&&document.pointerLockElement!==canvas){state.paused=true;document.getElementById('pause-menu').classList.remove('hidden');}});
+document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement===canvas){state.pointerWasLocked=true;return;}
+  if(state.pointerWasLocked){
+    state.pointerWasLocked=false;
+    const settingsOpen=!document.getElementById('settings-menu').classList.contains('hidden');
+    if(state.active&&!state.paused&&!state.inventoryOpen&&!settingsOpen){
+      state.paused=true;
+      document.getElementById('pause-menu').classList.remove('hidden');
+    }
+  }
+});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas||!state.active||state.paused)return;state.yaw+=e.movementX*.0022*state.sensitivity;state.pitch=Math.max(-.15,Math.min(.62,state.pitch+e.movementY*.0018*state.sensitivity));});
 window.addEventListener('keydown',e=>{
   keys.add(e.code);
