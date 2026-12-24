@@ -113,7 +113,10 @@ async function loadPhotographicSurfaces() {
     brick: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/brick_wall_02/brick_wall_02_diff_${resolution}.jpg`
   };
   const entries = await Promise.allSettled(Object.entries(sources).map(async ([key, url]) => {
-    const texture = await photoTextureLoader.loadAsync(url);
+    const texture = await Promise.race([
+      photoTextureLoader.loadAsync(url),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Photo texture timeout: ' + key)), 6500))
+    ]);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.anisotropy = Math.min(lowPower ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
@@ -443,7 +446,7 @@ async function buildWorld() {
     (async () => { const settled = []; for (const key of keysToLoad) { try { settled.push({ status: 'fulfilled', value: await loadAsset(key) }); } catch (reason) { settled.push({ status: 'rejected', reason }); } } return settled; })(),
     loadPhotographicSurfaces()
   ]);
-  const loaded = new Set(results.flatMap((r, i) => r.status === 'fulfilled' ? [keysToLoad[i]] : []));
+  const loaded = new Set(results.filter(r => r.status === 'fulfilled').map(r => r.key));
   const required = ['storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone'];
   const missing = required.filter(key => !loaded.has(key));
   if (missing.length) console.warn('Some primary city models are unavailable; using visible fallback geometry where needed:', missing);
@@ -740,6 +743,9 @@ function frame() {
 }
 frame();
 
+// Do not leave the startup splash covering the title screen while remote assets load.
+requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
+
 let worldPromise = null;
 function startCityLoading() {
   if (worldPromise) return worldPromise;
@@ -756,8 +762,7 @@ function startCityLoading() {
   });
   return worldPromise;
 }
-// Desktop can prebuild the district; mobile waits until after the player is safely in the scene.
-if (!lowPower) startCityLoading();
+// Always enter the playable scene first; stream the district after the player enters.
 
 function startGame() {
   if (started) return;
@@ -774,7 +779,8 @@ function startGame() {
   document.querySelector('#hud')?.classList.remove('hidden');
   document.querySelector('#loading-screen')?.classList.add('done');
   button?.removeAttribute('disabled');
-  notify('Welcome to New York. Detailed city assets are loading in the background.');
+  document.querySelector('#loading-screen')?.classList.add('done');
+  notify('Welcome to New York. The city is streaming in behind you.');
 
   // Upgrade the temporary player only if the detailed character finishes successfully.
   const characterUpgrade = lowPower ? Promise.resolve().then(() => { window.__NY_CHARACTER_MODE__ = 'optimized fallback'; }) : Promise.race([
