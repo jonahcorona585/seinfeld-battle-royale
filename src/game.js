@@ -1,6 +1,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import '@babylonjs/core/Culling/ray';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
@@ -758,7 +759,7 @@ function blockedAt(pos){
 }
 function updateLobby(dt){
   if(state.active||state.paused)return;
-  state.lobbyTime+=dt*.16;
+  state.lobbyTime+=dt*.45;
   const angle=state.lobbyTime;
   camera.position.set(player.root.position.x+Math.sin(angle)*9,3.8,player.root.position.z+Math.cos(angle)*9);
   camera.setTarget(player.root.position.add(new Vector3(0,1.35,0)));
