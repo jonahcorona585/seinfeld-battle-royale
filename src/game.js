@@ -12,7 +12,7 @@ scene.fogColor = new Color3(0.49, 0.68, 0.79);
 
 const camera = new FreeCamera('follow-camera', new Vector3(0, 5, -9), scene);
 camera.minZ = 0.08;
-camera.fov = 0.92;
+camera.fov = 1.22;
 camera.inputs.clear();
 const hemi = new HemisphericLight('sky-fill', new Vector3(0, 1, 0), scene);
 hemi.intensity = 0.72;
@@ -625,6 +625,7 @@ function updatePlayer(dt){
     player.root.position.copyFrom(v.root.position);player.root.rotation.y=v.root.rotation.y;
     const target=player.root.position.add(new Vector3(0,1.8,0));
     const d=target.add(new Vector3(-Math.sin(state.yaw)*8,3,-Math.cos(state.yaw)*8));
+    camera.fov=1.22+Math.abs(state.vehicleSpeed)*.004;
     camera.position=Vector3.Lerp(camera.position,d,1-Math.pow(.0008,dt));camera.setTarget(target);
     document.getElementById('location-label').textContent='CITY TAXI · '+Math.round(Math.abs(state.vehicleSpeed)*3.6)+' KM/H';
     return;
@@ -654,6 +655,9 @@ function updatePlayer(dt){
   if(wish.lengthSquared()>.001){player.root.rotation.y=Math.atan2(wish.x,wish.z);state.walkTime+=dt*(sliding?13:sprint?12:8);}
   else state.walkTime+=dt*2;
   const moving=wish.lengthSquared()>.001;
+  const targetFov=sliding?1.42:sprint?1.34:1.22;
+  camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*4);
+  player.torso.scaling.y=1+Math.sin(state.walkTime*2)*.012;
   if(moving&&state.grounded){state.stepTimer-=dt;if(state.stepTimer<=0){playSfx('step');state.stepTimer=sprint ? 0.29 : 0.42;}}
   player.legs[0].rotation.x=moving?Math.sin(state.walkTime)*.62:0;
   player.legs[1].rotation.x=moving?-Math.sin(state.walkTime)*.62:0;
