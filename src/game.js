@@ -864,7 +864,7 @@ function updateNpcs(dt){
 let last=performance.now();
 engine.runRenderLoop(()=>{
   const now=performance.now(),dt=Math.min(.04,(now-last)/1000);last=now;
-  updateLobby(dt);updatePlayer(dt);updateTraffic(dt);updateNpcs(dt);updateLoot(dt);drawMinimap();
+  updateLobby(dt);updatePlayer(dt);updateBuildGhost();updateTraffic(dt);updateNpcs(dt);updateLoot(dt);drawMinimap();
   if(state.toastTimer>0){state.toastTimer-=dt;if(state.toastTimer<=0)toast.classList.remove('show');}
   scene.render();
 });
