@@ -36,7 +36,7 @@
 .figure-j{right:52%;background:#d8a34e;transform:rotate(-5deg)}.figure-g{right:45%;background:#648b9b;height:clamp(94px,13vw,155px);transform:rotate(4deg)}.figure-e{right:38%;background:#a85f61;transform:rotate(-3deg)}.figure-k{right:31%;background:#5b8b68;height:clamp(110px,16vw,190px);transform:rotate(6deg)}
 .credit-sign{position:absolute;right:5%;top:7%;font:900 clamp(9px,1.2vw,14px) 'Barlow Condensed';letter-spacing:3px;color:#243d4d;text-shadow:1px 1px #fff7}
 .creator-credit{position:absolute;right:34px;bottom:26px;z-index:2;font-size:8px;letter-spacing:2px;color:#fff0d1;text-shadow:0 2px 6px #182635}.creator-credit strong{font-weight:800;color:#f5ce76}
-.title-copy{position:relative;z-index:1;padding:clamp(18px,3vw,38px);background:linear-gradient(110deg,#172536ed,#172536c9 78%,transparent);border-left:5px solid #e7c37f;box-shadow:18px 18px 0 #182b3b33;max-width:550px}
+.title-copy{position:relative;z-index:1;padding:clamp(18px,3vw,38px);background:transparent;border-left:0;box-shadow:none;max-width:550px;text-shadow:0 3px 18px #101923aa}
 .title-copy h1{font-size:clamp(68px,10vw,132px);line-height:.78;letter-spacing:-3px;text-shadow:4px 5px 0 #263b4c,0 10px 28px #10192388}
 .title-copy h1 span{color:#f4ca6a;-webkit-text-stroke:1px #253b4c}
 .title-copy button{box-shadow:4px 5px 0 #09131d55;transition:transform .18s,box-shadow .18s}.title-copy button:hover{transform:translate(-2px,-2px);box-shadow:7px 8px 0 #09131d66}
@@ -44,7 +44,7 @@
 @media(max-width:700px){
 #title-screen{align-items:flex-end;padding:5vw 5vw 8vw;background:linear-gradient(0deg,rgba(17,24,38,.98) 0%,rgba(17,24,38,.9) 38%,rgba(17,24,38,.08) 78%)}
 .credits-art{inset:0 0 26% 0}.credit-skyline{width:100%;height:62%;right:-7%;bottom:8%}.credit-street{height:20%}.credit-taxi{right:32%;bottom:5%}.credit-diner{right:2%;bottom:19%;transform:scale(.8);transform-origin:bottom right}.credit-figure{bottom:19%}.figure-j{right:58%}.figure-g{right:49%}.figure-e{right:40%}.figure-k{right:31%}.bubble-one{right:34%;top:15%}.bubble-two{right:3%;top:47%}.credit-sign{top:5%;right:5%}
-.title-copy{width:100%;padding:14px 16px 12px;background:linear-gradient(100deg,#172536f2,#172536d9);border-left-width:4px;box-shadow:8px 8px 0 #182b3b33}
+.title-copy{width:100%;padding:14px 16px 12px;background:transparent;border-left:0;box-shadow:none}
 .title-copy .eyebrow{font-size:8px;letter-spacing:2px}.title-copy h1{font-size:clamp(60px,17vw,92px);margin:12px 0 10px;line-height:.78}.title-copy p{font-size:11px;line-height:1.4;margin-bottom:12px}.title-copy label{font-size:8px;margin-bottom:5px}.title-copy select{height:36px;margin-bottom:9px}.title-copy button{height:42px;font-size:10px}.title-foot{font-size:7px;margin-top:12px}.creator-credit{right:12px;bottom:8px;font-size:7px}.title-meta{display:none}
 }
 @media(prefers-reduced-motion:reduce){.credit-bubble,.credit-taxi{animation:none}}
