@@ -5,6 +5,8 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 const canvas = document.querySelector('#renderCanvas');
 canvas.tabIndex = 0;
 const isMobile = matchMedia('(max-width: 700px)').matches;
+const isHeadless = navigator.webdriver === true;
+const lowPower = isMobile || isHeadless || (navigator.hardwareConcurrency || 8) <= 4;
 const scene = new THREE.Scene();
 scene.background = null;
 scene.environmentIntensity = 1.18;
@@ -32,8 +34,9 @@ const skyMaterial = new THREE.ShaderMaterial({
 });
 scene.add(new THREE.Mesh(skyGeometry, skyMaterial));
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 650);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 1.65));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.35));
+renderer.shadowMap.enabled = !lowPower;
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -46,8 +49,8 @@ scene.add(hemi);
 const sunDirection = new THREE.Vector3(-0.48, 0.76, 0.34).normalize();
 const sun = new THREE.DirectionalLight(0xffe4c2, 3.1);
 sun.position.copy(sunDirection).multiplyScalar(120);
-sun.castShadow = true;
-sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+sun.castShadow = !lowPower;
+sun.shadow.mapSize.set(lowPower ? 512 : 2048, lowPower ? 512 : 2048);
 sun.shadow.camera.left = -95; sun.shadow.camera.right = 95;
 sun.shadow.camera.top = 95; sun.shadow.camera.bottom = -95;
 sun.shadow.bias = -0.00018;
@@ -143,7 +146,7 @@ async function loadAsset(key) {
   }
   const root = gltf.scene;
   root.traverse(o => {
-    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    if (o.isMesh) { o.castShadow = !lowPower; o.receiveShadow = true; }
   });
   assetGroups[key] = root;
   return root;
@@ -229,7 +232,7 @@ async function buildCharacter(name, detail = 'high', animations = ['idle', 'walk
 }
 async function addPlayer(name) {
   if (player) { scene.remove(player); playerMixer?.stopAllAction(); player.dispose?.(); }
-  const actor = await buildCharacter(name, isMobile ? 'medium' : 'high');
+  const actor = await buildCharacter(name, lowPower ? 'medium' : 'high');
   player = actor.scene;
   player.scale.setScalar(1);
   player.position.copy(playerPosition);
