@@ -12,8 +12,6 @@ var status_label: Label
 var eliminations := 0
 var remaining := 12
 var match_time := 0.0
-var storm_radius := 115.0
-var storm_timer := 0.0
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -27,13 +25,6 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	match_time += delta
-	storm_timer += delta
-	if storm_timer > 18.0:
-		storm_timer = 0.0
-		storm_radius = maxf(24.0, storm_radius - 7.0)
-		_set_status("THE STORM IS CLOSING — GET TO THE SAFE ZONE!")
-	if is_instance_valid(player) and Vector2(player.global_position.x, player.global_position.z).length() > storm_radius:
-		player.take_damage(5.0 * delta)
 	if is_instance_valid(player):
 		_update_hud()
 
@@ -153,7 +144,7 @@ func _spawn_rivals() -> void:
 		var angle := TAU * float(i) / float(remaining)
 		var distance := rng.randf_range(38.0, 82.0)
 		rival.position = Vector3(cos(angle) * distance, 1.0, sin(angle) * distance)
-		rival.target = player
+		rival.target = null
 		add_child(rival)
 		rival.defeated.connect(_on_rival_defeated)
 
@@ -184,6 +175,7 @@ func _build_hud() -> void:
 	status_label.size = Vector2(1280, 50)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.add_theme_font_size_override("font_size", 25)
+	status_label.text = "FREE ROAM — EXPLORE NEW YORK"
 	hud.add_child(status_label)
 	var controls := Label.new()
 	controls.text = "WASD MOVE  •  SHIFT SPRINT  •  SPACE JUMP  •  MOUSE AIM  •  CLICK FIRE  •  R RELOAD  •  ESC CURSOR"
@@ -196,7 +188,7 @@ func _update_hud() -> void:
 		return
 	if is_instance_valid(player):
 		health_bar.value = player.health
-		ammo_label.text = "AMMO  %02d / %03d     ELIMS  %02d     RIVALS  %02d" % [player.ammo, player.reserve_ammo, eliminations, remaining]
+		ammo_label.text = "AMMO  %02d / %03d" % [player.ammo, player.reserve_ammo]
 
 func _on_health_changed(value: float) -> void:
 	if is_instance_valid(health_bar):
