@@ -198,11 +198,11 @@ function createHumanoid(name, outfit, isPlayer=false){
   const hair=MeshBuilder.CreateSphere('hair',{diameter:0.51,segments:12},scene);
   hair.scaling.y=name==='Kramer'?.72:name==='Elaine'?.58:.45;
   hair.position.y=name==='Kramer'?2.48:2.38;
-  hair.material=name==='Newman'?mats.dark:mats.black;hair.parent=root;
+  hair.material=['Estelle','Morty','Helen'].includes(name)?mats.concrete:mats.black;hair.parent=root;
   const eyeMat=mats.dark;
   for(const x of [-.105,.105]){
     const eye=MeshBuilder.CreateSphere('eye',{diameter:.045,segments:8},scene);eye.position.set(x,2.23,-.22);eye.material=eyeMat;eye.parent=root;
-    if(['George','Jerry','Kramer'].includes(name)){
+    if(['George','Jerry','Kramer','Morty','Estelle','Helen'].includes(name)){
       const frame=MeshBuilder.CreateTorus('eyewear-frame',{diameter:.16,thickness:.018,tessellation:16},scene);
       frame.position.set(x,2.23,-.235);frame.material=mats.dark;frame.parent=root;
     }
@@ -215,6 +215,13 @@ function createHumanoid(name, outfit, isPlayer=false){
     for(const side of [-1,1]){const lock=MeshBuilder.CreateCapsule('long-hair-lock',{height:.78,radius:.12},scene);lock.position.set(side*.24,1.94,.02);lock.material=mats.black;lock.parent=root;}
   }else if(name==='George'){
     for(const side of [-1,1]){const sideHair=MeshBuilder.CreateSphere('side-hair',{diameter:.23,segments:8},scene);sideHair.scaling.set(.8,1.2,1);sideHair.position.set(side*.22,2.24,.02);sideHair.material=mats.black;sideHair.parent=root;}
+  }else if(name==='Estelle'||name==='Helen'){
+    for(const side of [-1,1]){const lock=MeshBuilder.CreateCapsule('silver-hair-lock',{height:.72,radius:.14},scene);lock.position.set(side*.25,1.96,.02);lock.material=mats.concrete;lock.parent=root;}
+  }else if(name==='Morty'){
+    hair.scaling.set(1,.28,.9);hair.position.y=2.31;
+  }else if(name==='Soup Vendor'){
+    const cap=MeshBuilder.CreateCylinder('vendor-cap',{height:.18,diameter:.58,tessellation:12},scene);cap.position.y=2.52;cap.material=mats.dark;cap.parent=root;
+    part('vendor-apron',[.48,.72,.08],[0,1.35,-.31],mats.white);
   }else if(name==='Frank'){
     hair.scaling.y=.18;hair.position.y=2.3;
   }else if(name==='Peterman'){
@@ -224,6 +231,8 @@ function createHumanoid(name, outfit, isPlayer=false){
   if(name==='Kramer'){root.scaling.set(.92,1.12,.92);}
   if(name==='Newman'){root.scaling.set(1.13,1.02,1.08);}
   if(name==='Peterman'){root.scaling.set(1.02,1.1,1.0);}
+  if(name==='Estelle'||name==='Helen'){root.scaling.set(1.02,.94,1.02);}
+  if(name==='Morty'){root.scaling.set(1.04,.96,1.04);}
   const arms=[],legs=[];
   for(const side of [-1,1]){
     const armPivot=new TransformNode('arm-pivot',scene);armPivot.position.set(side*.42,1.76,0);armPivot.parent=root;
@@ -238,7 +247,7 @@ function createHumanoid(name, outfit, isPlayer=false){
   return {root,arms,legs,torso,weapon};
 }
 let selectedCharacter=document.getElementById('character-select').value||'Jerry';
-const playerOutfits={Jerry:mats.navy,George:mats.red,Elaine:mats.green,Kramer:mats.yellow,Newman:mats.dark,Puddy:mats.red,Peterman:mats.navy,Frank:mats.dark};
+const playerOutfits={Jerry:mats.navy,George:mats.red,Elaine:mats.green,Kramer:mats.yellow,Newman:mats.dark,Puddy:mats.red,Peterman:mats.navy,Frank:mats.dark,Estelle:mats.red,Morty:mats.navy,Helen:mats.green,'Soup Vendor':mats.white};
 let player=createHumanoid(selectedCharacter,playerOutfits[selectedCharacter],true);
 player.root.position.set(0,0,0);
 player.root.getChildMeshes().forEach(m=>shadows.addShadowCaster(m));
@@ -263,7 +272,8 @@ function spawnLoot(){
 }
 const npcProfiles=[
   ['Jerry',mats.navy],['George',mats.red],['Elaine',mats.green],['Kramer',mats.yellow],
-  ['Newman',mats.dark],['Puddy',mats.red],['Peterman',mats.navy],['Frank',mats.dark]
+  ['Newman',mats.dark],['Puddy',mats.red],['Peterman',mats.navy],['Frank',mats.dark],
+  ['Estelle',mats.red],['Morty',mats.navy],['Helen',mats.green],['Soup Vendor',mats.white]
 ];
 for(let i=0;i<npcProfiles.length;i++){
   const [name,outfit]=npcProfiles[i];
