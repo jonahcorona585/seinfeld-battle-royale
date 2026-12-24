@@ -463,11 +463,18 @@ function nearestNpc() {
 
 async function buildWorld() {
   setStatus('Loading authored New York assets', 10);
+  // Stream a fuller authored district on phones too. Keep the heavy skyline
+  // and apartment set desktop-only, but don't reduce mobile to two placeholder assets.
   const keysToLoad = lowPower
-    ? ['storefront', 'taxi']
+    ? ['storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior']
     : ['apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'nycBuilding', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior', 'apartmentInterior'];
   const [results] = await Promise.all([
-    (async () => { const settled = []; for (const key of keysToLoad) { try { settled.push({ status: 'fulfilled', value: await loadAsset(key) }); } catch (reason) { settled.push({ status: 'rejected', reason }); } } return settled; })(),
+    Promise.allSettled(keysToLoad.map(async key => {
+      try { await loadAsset(key); return { key }; }
+      catch (reason) { throw Object.assign(reason instanceof Error ? reason : new Error(String(reason)), { assetKey: key }); }
+    })).then(settled => settled.map(result => result.status === 'fulfilled'
+      ? { status: 'fulfilled', key: result.value.key }
+      : { status: 'rejected', reason: result.reason, key: result.reason?.assetKey })),
     loadPhotographicSurfaces()
   ]);
   const loaded = new Set(results.filter(r => r.status === 'fulfilled').map(r => r.key));
@@ -807,11 +814,12 @@ function startGame() {
   notify('Welcome to New York. The city is streaming in behind you.');
 
   // Upgrade the temporary player only if the detailed character finishes successfully.
-  const characterUpgrade = lowPower ? Promise.resolve().then(() => { window.__NY_CHARACTER_MODE__ = 'optimized fallback'; }) : Promise.race([
+  const characterUpgrade = Promise.race([
     addPlayer(chosen),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('Character generation timed out')), 15000))
-  ]).catch(error => {
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Character generation timed out')), lowPower ? 18000 : 15000))
+  ]).then(() => { window.__NY_CHARACTER_MODE__ = lowPower ? 'medium-detail rig' : 'high-detail rig'; }).catch(error => {
     console.warn('Keeping the playable fallback character; detailed character was unavailable:', error);
+    window.__NY_CHARACTER_MODE__ = 'fallback';
     window.__NY_CHARACTER_ERROR__ = error?.stack || String(error);
   });
 
