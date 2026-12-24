@@ -11,8 +11,6 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@babylonjs/core": "^8.20.0",
-    "@babylonjs/gui": "^8.20.0",
     "ara3d": "^0.9.0",
     "three": "^0.180.0"
   },
