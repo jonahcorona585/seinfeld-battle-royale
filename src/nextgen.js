@@ -750,7 +750,8 @@ function updateMovement(dt) {
   let forwardInput = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
   let strafeInput = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
   forwardInput += -touchAxes.y;
-  strafeInput += touchAxes.x;
+  // The on-screen stick and standard gamepad axes are mirrored by the current camera-facing convention.
+  strafeInput -= touchAxes.x;
   let x = forward.x * forwardInput + right.x * strafeInput;
   let z = forward.z * forwardInput + right.z * strafeInput;
   const inputMagnitude = Math.min(1, Math.hypot(x, z));
@@ -907,14 +908,25 @@ function frame() {
   if (webglLost) return;
   frameCount++;
   lastFrameDelta = clock.getDelta();
-  accumulator += Math.min(lastFrameDelta, 0.25);
+  // Clamp long stalls (background-tab resumes / mobile thermal pauses) to avoid a burst of simulation steps.
+  if (!Number.isFinite(lastFrameDelta) || lastFrameDelta < 0) lastFrameDelta = 0;
+  accumulator += Math.min(lastFrameDelta, 0.05);
   const fixedStep = 1 / 60;
   while (accumulator >= fixedStep) {
     if (started) {
-      pollGamepad(fixedStep);
-      updateMovement(fixedStep);
-      updateCamera(fixedStep);
-      updateTraffic(fixedStep);
+      try {
+        pollGamepad(fixedStep);
+        updateMovement(fixedStep);
+        updateCamera(fixedStep);
+        updateTraffic(fixedStep);
+      } catch (error) {
+        // Keep the render loop alive if a character/animation update fails on a mobile browser.
+        window.__NY_SIMULATION_ERROR__ = error?.stack || String(error);
+        movementVelocity.set(0, 0, 0);
+        touchAxes = { x: 0, y: 0 };
+        keys.delete('KeyW'); keys.delete('KeyA'); keys.delete('KeyS'); keys.delete('KeyD');
+        console.error('Movement update recovered from an error:', error);
+      }
     }
     accumulator -= fixedStep;
   }
@@ -1022,7 +1034,7 @@ function pollGamepad(dt) {
   if (!pad) { if (status) status.textContent = 'CONNECT A BLUETOOTH CONTROLLER'; touchAxes.x = 0; touchAxes.y = 0; return; }
   if (status) status.textContent = (pad.id || 'CONTROLLER').slice(0, 34).toUpperCase() + ' · CONNECTED';
   const dead = v => Math.abs(v) < 0.16 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.16) / 0.84);
-  touchAxes.x = dead(pad.axes[0] || 0);
+  touchAxes.x = -dead(pad.axes[0] || 0);
   touchAxes.y = dead(pad.axes[1] || 0);
   yaw -= dead(pad.axes[2] || 0) * dt * 2.6;
   pitch = THREE.MathUtils.clamp(pitch + dead(pad.axes[3] || 0) * dt * 1.8, 0.08, 0.72);
