@@ -343,10 +343,12 @@ async function buildWorld() {
   blockDepths.forEach((z, index) => {
     const leftKey = index % 3 === 0 ? 'storefront' : index % 3 === 1 ? 'brownstone' : 'cityBuilding';
     const rightKey = index % 3 === 1 ? 'storefront' : index % 3 === 2 ? 'brownstone' : 'cityBuilding';
-    const leftHeight = leftKey === 'brownstone' ? 17 + (index % 2) * 2 : leftKey === 'storefront' ? 9.2 : 22 + (index % 3) * 3;
-    const rightHeight = rightKey === 'brownstone' ? 17 + (index % 2) * 2 : rightKey === 'storefront' ? 9.2 : 22 + ((index + 1) % 3) * 3;
-    placeAsset(leftKey, [-19.5, 0, z], leftHeight, Math.PI / 2, 'left block building');
-    placeAsset(rightKey, [19.5, 0, z], rightHeight, -Math.PI / 2, 'right block building');
+    const leftHeight = leftKey === 'brownstone' ? 13.5 : leftKey === 'storefront' ? 9.5 : 16.5;
+    const rightHeight = rightKey === 'brownstone' ? 13.5 : rightKey === 'storefront' ? 9.5 : 16.5;
+    const leftRotation = leftKey === 'brownstone' ? -Math.PI / 2 : Math.PI / 2;
+    const rightRotation = rightKey === 'brownstone' ? Math.PI / 2 : -Math.PI / 2;
+    placeAsset(leftKey, [-14.5, 0, z], leftHeight, leftRotation, 'left block building');
+    placeAsset(rightKey, [14.5, 0, z], rightHeight, rightRotation, 'right block building');
   });
 
   // Cutaway interiors are real 3D sets, entered through the corresponding street doors.
@@ -387,7 +389,7 @@ async function buildWorld() {
   // A distant skyline gives the avenue a Manhattan horizon.
   if (loaded.has('apartmentTower')) {
     for (let i = 0; i < 6; i++) {
-      const obj = placeAsset('apartmentTower', [-95 + i * 38, 0, 120], 46 + (i % 3) * 8, (i % 2) * Math.PI, '');
+      const obj = placeAsset('apartmentTower', [-95 + i * 38, 0, 120], 34 + (i % 3) * 6, (i % 2) * Math.PI, '');
       if (obj) obj.traverse(m => { if (m.isMesh) m.castShadow = false; });
     }
   }
