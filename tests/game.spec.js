@@ -1,5 +1,13 @@
 import { test, expect } from '@playwright/test';
 
+async function loadGame(page) {
+  await page.locator('#play-button').click();
+  await expect(page.locator('#play-button')).toHaveText(/START SESSION|RETRY LOADING/);
+  const label = await page.locator('#play-button').textContent();
+  if (label.includes('RETRY')) throw new Error(await page.evaluate(() => window.__NY_LOAD_ERROR__ || '3D runtime failed without an error detail'));
+  await page.locator('#play-button').click();
+}
+
 test('title screen loads and enters the 3D city', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -8,9 +16,7 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   await expect(page.locator('#title-screen')).toBeVisible();
   await expect(page.locator('#play-button')).toBeVisible();
   await page.locator('#character-select').selectOption('Kramer');
-  await page.locator('#play-button').click();
-  await expect(page.locator('#play-button')).toHaveText(/START SESSION/);
-  await page.locator('#play-button').click();
+  await loadGame(page);
   await expect(page.locator('#hud')).toBeVisible();
   await expect(page.locator('#title-screen')).toBeHidden();
   await page.waitForTimeout(1200);
@@ -35,9 +41,7 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
 test('keyboard movement updates the player in the browser runtime', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#loading-screen')).toBeHidden();
-  await page.locator('#play-button').click();
-  await expect(page.locator('#play-button')).toHaveText(/START SESSION/);
-  await page.locator('#play-button').click();
+  await loadGame(page);
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().paused)).toBeFalsy();
   const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
