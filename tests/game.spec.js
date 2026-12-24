@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 async function loadGame(page) {
-  await expect.poll(() => page.evaluate(() => Boolean(window.__NY_SHOWDOWN__?.scene?.activeCamera))).toBeTruthy();
+  await expect.poll(() => Boolean(window.__NY_LOAD_ERROR__) || Boolean(window.__NY_SHOWDOWN__?.scene?.activeCamera)).toBeTruthy();
   if (await page.evaluate(() => Boolean(window.__NY_LOAD_ERROR__))) {
     throw new Error(await page.evaluate(() => window.__NY_LOAD_ERROR__));
   }
