@@ -1,6 +1,6 @@
 # New York rebuild — asset sources
 
-The browser game loads authored GLB models rather than generating character/building silhouettes from primitive meshes.
+The browser game loads authored GLB models rather than generating character/building silhouettes from primitive meshes. The city now includes a Manhattan avenue, brownstones, a New York apartment facade, street props, a diner interior and an apartment cutaway.
 
 ## Authored environment and vehicle models
 
@@ -14,6 +14,14 @@ These Mint originals are published under CC0 1.0 Universal. The source pages ide
 | Realistic City Building | https://mint.gg/free-3d-models/realistic-city-building |
 | Vintage Yellow Taxi | https://mint.gg/free-3d-models/vintage-yellow-taxi |
 | Green Metal Dumpster | https://mint.gg/free-3d-models/green-metal-dumpster |
+| Brownstone Townhouse | https://mint.gg/free-3d-models/brownstone-townhouse |
+| New York City Building | https://mint.gg/free-3d-models/new-york-city-building |
+| Cast Iron Street Lamp | https://mint.gg/free-3d-models/cast-iron-street-lamp |
+| Three Lamp Traffic Light | https://mint.gg/free-3d-models/three-lamp-traffic-light |
+| Street Fire Hydrant | https://mint.gg/free-3d-models/street-fire-hydrant |
+| Street Newsstand Kiosk | https://mint.gg/free-3d-models/street-newsstand-kiosk |
+| Restaurant Interior | https://mint.gg/free-3d-models/restaurant-interior |
+| Studio Apartment Interior | https://mint.gg/free-3d-models/studio-apartment-interior |
 
 ## Rigged characters
 
