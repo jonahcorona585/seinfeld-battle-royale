@@ -415,13 +415,20 @@ function addFallbackNPC(name, position) {
   const hair=new THREE.Mesh(new THREE.SphereGeometry(name==='Kramer'?.29:.245,18,12,0,Math.PI*2,0,name==='George'?.27:.58),hairMat);
   hair.position.set(0,name==='Kramer'?1.78:1.76,0);group.add(hair);
   if(name==='Kramer'){for(let k=0;k<7;k++){const curl=new THREE.Mesh(new THREE.SphereGeometry(.09,8,7),hairMat);curl.position.set(Math.sin(k*1.1)*.2,1.75+Math.cos(k*1.1)*.08,Math.cos(k*1.1)*.17);group.add(curl);}}
+  if(name.includes('Unhoused')){
+    const packMat=new THREE.MeshStandardMaterial({color:name==='Unhoused Neighbor'?0x6b5542:0x394b50,roughness:.96});
+    const pack=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.24),packMat);pack.position.set(0,1.02,.28);group.add(pack);
+    const strapMat=new THREE.MeshStandardMaterial({color:0x282d2d,roughness:.9});
+    for(const side of [-1,1]){const strap=new THREE.Mesh(new THREE.BoxGeometry(.055,.55,.06),strapMat);strap.position.set(side*.19,1.05,.13);group.add(strap);}
+    const scarf=new THREE.Mesh(new THREE.BoxGeometry(.52,.12,.34),new THREE.MeshStandardMaterial({color:0x8c7560,roughness:.95}));scarf.position.set(0,1.24,-.02);group.add(scarf);
+  }
   const limbs = [];
   for (const side of [-1, 1]) {
     const legPivot = new THREE.Group(); legPivot.position.set(side * 0.15, 0.58, 0); group.add(legPivot);
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.5, 3, 7), legsMat); leg.position.y = -0.26; legPivot.add(leg); limbs.push(legPivot);
   }
   group.position.set(position[0], 0, position[2]); group.rotation.y = position[3] ?? Math.PI; scene.add(group);
-  npcs.push({ name, actor: null, model: group, mixer: null, position: new THREE.Vector3(position[0], 0, position[2]), fallbackLimbs: limbs, phase: 0, direction: 1, speed: name === 'Street Vendor' ? 0 : 0.34 + (npcs.length % 3) * 0.08 });
+  npcs.push({ name, actor: null, model: group, mixer: null, position: new THREE.Vector3(position[0], 0, position[2]), fallbackLimbs: limbs, phase: 0, direction: 1, speed: name.includes('Vendor') ? 0 : 0.34 + (npcs.length % 3) * 0.08 });
   if(name.includes('Vendor')){
     const cart=new THREE.Group(),metal=new THREE.MeshStandardMaterial({color:0x303b42,metalness:.55,roughness:.5}),red=new THREE.MeshStandardMaterial({color:0x9c3e32,roughness:.8});
     const base=new THREE.Mesh(new THREE.BoxGeometry(1.35,.72,.72),metal);base.position.y=.65;cart.add(base);
