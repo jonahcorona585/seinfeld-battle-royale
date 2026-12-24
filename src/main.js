@@ -264,6 +264,20 @@ let ghost=null;
 let ghostSlot=0;
 const toast=document.getElementById('toast');
 function notify(message){toast.textContent=message;toast.classList.add('show');state.toastTimer=2.2;}
+function drawMinimap(){
+  const map=document.getElementById('minimap');if(!map)return;
+  const ctx=map.getContext('2d'),w=map.width,h=map.height,cx=w/2,cy=h/2;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle='#172838';ctx.fillRect(0,0,w,h);
+  const p=player.root.position,scale=document.getElementById('minimap-wrap').classList.contains('expanded')?.42:.27;
+  ctx.save();ctx.translate(cx-p.x*scale,cy-p.z*scale);
+  ctx.fillStyle='#59636b';
+  for(let v=-275;v<=275;v+=55){ctx.fillRect(v*scale-8*scale,-300*scale,16*scale,600*scale);ctx.fillRect(-300*scale,v*scale-8*scale,600*scale,16*scale);}
+  ctx.fillStyle='#d4bd83';
+  for(const [x,z] of [[-27.5,-27.5],[27.5,27.5],[-82.5,82.5],[82.5,-82.5]])ctx.fillRect((x-3)*scale,(z-3)*scale,6*scale,6*scale);
+  for(const n of npcs){ctx.fillStyle='#e7a16e';ctx.beginPath();ctx.arc(n.actor.root.position.x*scale,n.actor.root.position.z*scale,2.4,0,Math.PI*2);ctx.fill();}
+  ctx.restore();
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-state.yaw);ctx.fillStyle='#ffcf57';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();ctx.restore();
+}
 function updateHUD(){
   document.getElementById('health-value').textContent=Math.round(state.health);
   document.getElementById('health-fill').style.width=state.health+'%';
@@ -299,6 +313,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyQ'&&state.active){toggleBuild();return;}
   if(e.code==='KeyR'&&state.active){if(state.buildMode)state.buildRotation+=Math.PI/2;else reload();return;}
   if(e.code==='KeyE'&&state.active)interact();
+  if(e.code==='KeyM'&&state.active)document.getElementById('minimap-wrap').classList.toggle('expanded');
   if(/^Digit[1-5]$/.test(e.code)){selectSlot(Number(e.code.slice(-1)));}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -479,7 +494,7 @@ function updateNpcs(dt){
 let last=performance.now();
 engine.runRenderLoop(()=>{
   const now=performance.now(),dt=Math.min(.04,(now-last)/1000);last=now;
-  updatePlayer(dt);updateNpcs(dt);
+  updatePlayer(dt);updateNpcs(dt);drawMinimap();
   if(state.toastTimer>0){state.toastTimer-=dt;if(state.toastTimer<=0)toast.classList.remove('show');}
   scene.render();
 });
