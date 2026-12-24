@@ -50,6 +50,8 @@ const ground = MeshBuilder.CreateGround('city-ground',{width:560,height:560,subd
 ground.position.y=-0.08; ground.material=mats.asphalt; ground.receiveShadows=true;
 const obstacles=[];
 const vehicles=[];
+const lootItems=[];
+const vehicles=[];
 
 function addBuilding(x,z,w,d,h,material,kind='block') {
   const root=new TransformNode('building-root',scene);
@@ -241,6 +243,16 @@ const player=createHumanoid('player-avatar',mats.navy,true);
 player.root.position.set(0,0,0);
 player.root.getChildMeshes().forEach(m=>shadows.addShadowCaster(m));
 const npcs=[];
+function spawnLoot(){
+  const drops=[[-12,18,'ammo'],[15,-16,'medkit'],[-68,-12,'materials'],[72,18,'ammo'],[-122,78,'medkit'],[128,-118,'materials'],[15,82,'ammo'],[-175,-38,'materials'],[178,72,'medkit'],[-18,-125,'ammo'],[118,145,'materials'],[-138,-142,'medkit']];
+  for(const [x,z,type] of drops){
+    const color=type==='ammo'?new Color3(.95,.7,.2):type==='medkit'?new Color3(.25,.85,.55):new Color3(.25,.65,.95);
+    const mesh=MeshBuilder.CreateBox('loot-'+type,{width:.8,height:.8,depth:.8},scene);
+    mesh.position.set(x,.8,z);const material=new StandardMaterial('loot-glow-'+type,scene);material.diffuseColor=color;material.emissiveColor=color.scale(.55);mesh.material=material;
+    const ring=MeshBuilder.CreateTorus('loot-ring',{diameter:1.3,thickness:.08,tessellation:16},scene);ring.position.set(x,.25,z);ring.material=material;
+    lootItems.push({mesh,ring,type,phase:Math.random()*Math.PI*2});
+  }
+}
 const npcProfiles=[
   ['Jerry',mats.navy],['George',mats.red],['Elaine',mats.green],['Kramer',mats.yellow],
   ['Newman',mats.dark],['Puddy',mats.red],['Peterman',mats.navy],['Frank',mats.dark]
@@ -254,6 +266,7 @@ for(let i=0;i<npcProfiles.length;i++){
   actor.name=name;
   npcs.push({actor,name,origin:actor.root.position.clone(),phase:i*1.7});
 }
+spawnLoot();
 
 // Ambient signage, lamps and streetlights add silhouette and scale.
 for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
@@ -262,7 +275,7 @@ for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
   const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
 }
 
-const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0};
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250};
 const keys=new Set();
 const buildingPieces=[];
 let ghost=null;
@@ -280,6 +293,7 @@ function drawMinimap(){
   ctx.fillStyle='#d4bd83';
   for(const [x,z] of [[-27.5,-27.5],[27.5,27.5],[-82.5,82.5],[82.5,-82.5]])ctx.fillRect((x-3)*scale,(z-3)*scale,6*scale,6*scale);
   for(const n of npcs){ctx.fillStyle='#e7a16e';ctx.beginPath();ctx.arc(n.actor.root.position.x*scale,n.actor.root.position.z*scale,2.4,0,Math.PI*2);ctx.fill();}
+  for(const item of lootItems){ctx.fillStyle=item.type==='ammo'?'#f2c65d':item.type==='medkit'?'#4ed79a':'#59b7f5';ctx.beginPath();ctx.arc(item.mesh.position.x*scale,item.mesh.position.z*scale,2.8,0,Math.PI*2);ctx.fill();}
   ctx.restore();
   ctx.save();ctx.translate(cx,cy);ctx.rotate(-state.yaw);ctx.fillStyle='#ffcf57';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();ctx.restore();
 }
@@ -291,6 +305,7 @@ function updateHUD(){
   document.getElementById('ammo-count').textContent=state.ammo;
   document.getElementById('weapon-name').textContent=state.weapon;
   document.querySelectorAll('.hot-slot').forEach(b=>b.classList.toggle('active',Number(b.dataset.slot)===state.slot));
+  const materialCount=document.getElementById('materials-count');if(materialCount)materialCount.textContent=state.materials;
 }
 function enterGame(){
   state.active=true;state.paused=false;
@@ -446,6 +461,14 @@ function interact(){
     notify('BACK ON THE STREETS OF MANHATTAN');return;
   }
   const p=player.root.position;
+  const nearestLoot=lootItems.map((item,index)=>({item,index,d:Vector3.Distance(p,item.mesh.position)})).sort((a,b)=>a.d-b.d)[0];
+  if(nearestLoot&&nearestLoot.d<4){
+    const item=nearestLoot.item;
+    if(item.type==='ammo'){state.reserve+=24;notify('AMMO PICKED UP · +24');}
+    else if(item.type==='medkit'){state.health=Math.min(100,state.health+35);state.shield=Math.min(100,state.shield+15);notify('SUPPLY KIT · VITALITY RESTORED');}
+    else{state.materials+=50;notify('BUILD MATERIALS · +50');}
+    item.mesh.dispose();item.ring.dispose();lootItems.splice(nearestLoot.index,1);updateHUD();return;
+  }
   const nearestVehicle=vehicles.map(v=>({v,d:Vector3.Distance(p,v.root.position)})).sort((a,b)=>a.d-b.d)[0];
   if(nearestVehicle&&nearestVehicle.d<5){state.vehicle=nearestVehicle.v;state.vehicleSpeed=0;player.root.position.copyFrom(state.vehicle.root.position);notify('ENTERED CITY TAXI · W / S DRIVE · A / D STEER · E EXIT');return;}
   const landmark=[["MONK'S CAFE",-27.5,-27.5],["JERRY'S APARTMENT",27.5,27.5],["BODEGA",-82.5,82.5],["PETERMAN'S",82.5,-82.5]].sort((a,b)=>Math.hypot(p.x-a[1],p.z-a[2])-Math.hypot(p.x-b[1],p.z-b[2]))[0];
@@ -531,13 +554,17 @@ function updatePlayer(dt){
   let closest=null,dist=3.8;
   for(const n of npcs){const d=Vector3.Distance(player.root.position,n.actor.root.position);if(d<dist){dist=d;closest=n.name;}}
   state.nearby=closest;
-  document.getElementById('interaction-prompt').classList.toggle('hidden',!closest&&!state.interior);
+  const lootNear=lootItems.map(item=>({item,d:Vector3.Distance(player.root.position,item.mesh.position)})).sort((a,b)=>a.d-b.d)[0];
+  state.nearbyLoot=lootNear&&lootNear.d<4?lootNear.item:null;
+  document.getElementById('interaction-prompt').classList.toggle('hidden',!closest&&!state.nearbyLoot&&!state.interior);
   if(state.interior)document.getElementById('interaction-prompt').textContent='E  ·  EXIT TO NEW YORK';
+  else if(state.nearbyLoot)document.getElementById('interaction-prompt').textContent='E  ·  PICK UP '+state.nearbyLoot.type.toUpperCase();
   else if(closest)document.getElementById('interaction-prompt').textContent='E  ·  TALK TO '+closest.toUpperCase();
   const sectorX=Math.round(player.root.position.x/55),sectorZ=Math.round(player.root.position.z/55);
   document.getElementById('location-label').textContent=Math.abs(sectorX)+Math.abs(sectorZ)<1?'MIDTOWN':Math.abs(sectorX)>2?'UPTOWN / DOWNTOWN':'MANHATTAN';
   document.getElementById('clock-label').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
 }
+function updateLoot(dt){for(const item of lootItems){item.phase+=dt*1.7;item.mesh.rotation.y+=dt*.8;item.mesh.position.y=.85+Math.sin(item.phase)*.18;item.ring.rotation.y-=dt*.6;}}
 function updateNpcs(dt){
   if(!state.active||state.paused)return;
   for(const n of npcs){
@@ -552,7 +579,7 @@ function updateNpcs(dt){
 let last=performance.now();
 engine.runRenderLoop(()=>{
   const now=performance.now(),dt=Math.min(.04,(now-last)/1000);last=now;
-  updatePlayer(dt);updateNpcs(dt);drawMinimap();
+  updatePlayer(dt);updateNpcs(dt);updateLoot(dt);drawMinimap();
   if(state.toastTimer>0){state.toastTimer-=dt;if(state.toastTimer<=0)toast.classList.remove('show');}
   scene.render();
 });
