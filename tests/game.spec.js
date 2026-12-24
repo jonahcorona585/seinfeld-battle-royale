@@ -66,6 +66,39 @@ test('the title screen renders the live city and moving street traffic', async (
   expect(Math.abs(cameraAfter[0]-cameraBefore[0])+Math.abs(cameraAfter[2]-cameraBefore[2])).toBeGreaterThan(0.2);
 });
 
+test('weapons, building pieces, and taxis are usable', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#loading-screen')).toBeHidden();
+  await loadGame(page);
+
+  const ammoBefore = await page.evaluate(() => window.__NY_SHOWDOWN__.getState().ammo);
+  await page.evaluate(() => window.__NY_SHOWDOWN__.fireWeapon());
+  expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().ammo)).toBe(ammoBefore - 1);
+
+  const materialsBefore = await page.evaluate(() => window.__NY_SHOWDOWN__.getState().materials);
+  await page.keyboard.press('q');
+  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().buildMode)).toBeTruthy();
+  await page.waitForTimeout(180);
+  await page.evaluate(() => window.__NY_SHOWDOWN__.placeBuild());
+  expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().buildPieces)).toBe(1);
+  expect(await page.evaluate(() => window.__NY_SHOWDOWN__.getState().materials)).toBe(materialsBefore - 10);
+  await page.keyboard.press('q');
+  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().buildMode)).toBeFalsy();
+
+  const taxi = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions()[10]);
+  await page.evaluate(([x, , z]) => window.__NY_SHOWDOWN__.setPlayerPosition(x, z), taxi);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().vehicle)).toBeTruthy();
+  const beforeDrive = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
+  await page.keyboard.down('w');
+  await page.waitForTimeout(650);
+  await page.keyboard.up('w');
+  const afterDrive = await page.evaluate(() => window.__NY_SHOWDOWN__.getPlayerPosition());
+  expect(Math.abs(afterDrive[0] - beforeDrive[0]) + Math.abs(afterDrive[2] - beforeDrive[2])).toBeGreaterThan(0.2);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().vehicle)).toBeFalsy();
+});
+
 test('keyboard movement updates the player in the browser runtime', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#loading-screen')).toBeHidden();
