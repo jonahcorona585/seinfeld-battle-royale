@@ -19,7 +19,7 @@ A browser-native third-person 3D New York sandbox built with Babylon.js and Vite
 - Touch devices: virtual joystick, swipe camera, and action buttons
 
 ## Current browser foundation
-- Babylon.js 3D renderer with third-person follow camera, lighting, fog, shadows, and quality scaling.
+- Lightweight title shell lazy-loads the Babylon.js 3D runtime only when the player starts; third-person follow camera, lighting, fog, shadows, and quality scaling.
 - Procedural Manhattan-inspired street grid, building facades, windows, storefront landmarks, parked cars, street trees, and lamps.
 - Original character rigs with distinctive silhouettes, facial details, walk cycles, passive roaming, and personality-based dialogue.
 - Enterable Monk's Cafe and Jerry's apartment interiors with furnishings.
