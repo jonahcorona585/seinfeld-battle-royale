@@ -23,7 +23,9 @@ startButton.addEventListener('click',async()=>{
   }catch(error){
     loadingGame=false;
     startButton.disabled=false;
+    window.__NY_LOAD_ERROR__=error?.stack||String(error);
     startButton.textContent='RETRY LOADING';
+    startButton.title=window.__NY_LOAD_ERROR__;
     console.error('Unable to load the 3D game runtime',error);
   }
 });
