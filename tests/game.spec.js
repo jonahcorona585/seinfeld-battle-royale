@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
 
 async function loadGame(page) {
+  await expect.poll(() => page.evaluate(() => Boolean(window.__NY_SHOWDOWN__?.scene?.activeCamera))).toBeTruthy();
+  if (await page.evaluate(() => Boolean(window.__NY_LOAD_ERROR__))) {
+    throw new Error(await page.evaluate(() => window.__NY_LOAD_ERROR__));
+  }
   await page.locator('#play-button').click();
-  await expect(page.locator('#play-button')).toHaveText(/START SESSION|RETRY LOADING/);
-  const label = await page.locator('#play-button').textContent();
-  if (label.includes('RETRY')) throw new Error(await page.evaluate(() => window.__NY_LOAD_ERROR__ || '3D runtime failed without an error detail'));
-  await page.locator('#play-button').click();
+  await expect(page.locator('#hud')).toBeVisible();
 }
 
 test('title screen loads and enters the 3D city', async ({ page }) => {
@@ -41,6 +42,17 @@ test('title screen loads and enters the 3D city', async ({ page }) => {
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.__NY_SHOWDOWN__.getState().interior)).toBe(null);
   expect(pageErrors).toEqual([]);
+});
+
+test('the title screen renders the live city and moving street traffic', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#loading-screen')).toBeHidden();
+  await expect(page.locator('#title-screen')).toBeVisible();
+  const before = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions());
+  await page.waitForTimeout(900);
+  const after = await page.evaluate(() => window.__NY_SHOWDOWN__.getVehiclePositions());
+  expect(before.length).toBeGreaterThan(5);
+  expect(after.some((p, i) => Math.abs(p[0] - before[i][0]) > 0.2)).toBeTruthy();
 });
 
 test('keyboard movement updates the player in the browser runtime', async ({ page }) => {
