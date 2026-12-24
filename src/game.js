@@ -620,7 +620,8 @@ function updatePlayer(dt){
     const steer=(keys.has('KeyA')?1:0)-(keys.has('KeyD')?1:0);
     v.root.rotation.y+=steer*dt*(.65+Math.abs(state.vehicleSpeed)*.035)*Math.sign(state.vehicleSpeed||1);
     state.yaw=v.root.rotation.y;
-    v.root.position.addInPlace(new Vector3(Math.sin(v.root.rotation.y),0,Math.cos(v.root.rotation.y)).scale(state.vehicleSpeed*dt));
+    const vehicleNext=v.root.position.add(new Vector3(Math.sin(v.root.rotation.y),0,Math.cos(v.root.rotation.y)).scale(state.vehicleSpeed*dt));
+    if(!blockedAt(vehicleNext))v.root.position.copyFrom(vehicleNext);else state.vehicleSpeed=0;
     player.root.position.copyFrom(v.root.position);player.root.rotation.y=v.root.rotation.y;
     const target=player.root.position.add(new Vector3(0,1.8,0));
     const d=target.add(new Vector3(-Math.sin(state.yaw)*8,3,-Math.cos(state.yaw)*8));
