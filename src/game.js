@@ -33,6 +33,7 @@ const camera = new FreeCamera('follow-camera', new Vector3(0, 5, -9), scene);
 camera.minZ = 0.08;
 camera.fov = 1.22;
 camera.inputs.clear();
+camera.setTarget(new Vector3(0,1.4,0));
 const hemi = new HemisphericLight('sky-fill', new Vector3(0, 1, 0), scene);
 hemi.intensity = 0.72;
 hemi.groundColor = new Color3(0.28, 0.31, 0.35);
@@ -801,7 +802,7 @@ function updateTraffic(dt){
   }
 }
 function updateNpcs(dt){
-  if(!state.active||state.paused)return;
+  if(state.paused)return;
   for(const n of npcs){
     if(n.isDown)continue;
     n.phase+=dt*.45;
