@@ -2,6 +2,7 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const BOT_SCRIPT = preload("res://scripts/bot.gd")
+const ROSTER = preload("res://scripts/character_roster.gd")
 
 var player: ShowdownPlayer
 var hud: CanvasLayer
@@ -144,7 +145,11 @@ func _spawn_player() -> void:
 func _spawn_rivals() -> void:
 	for i in range(remaining):
 		var rival: RivalCharacter = BOT_SCRIPT.new()
-		rival.name = "Rival_%02d" % i
+		var profile: Dictionary = ROSTER.get_character(i + 1)
+		rival.name = str(profile.name)
+		rival.character_name = str(profile.name)
+		rival.move_speed = float(profile.speed)
+		rival.health = float(profile.health)
 		var angle := TAU * float(i) / float(remaining)
 		var distance := rng.randf_range(38.0, 82.0)
 		rival.position = Vector3(cos(angle) * distance, 1.0, sin(angle) * distance)
