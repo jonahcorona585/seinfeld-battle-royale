@@ -321,6 +321,27 @@ function buildRoom(name,cx,cz,style){
   makeBox(name+'-front-right',[6,7.5,.35],[cx+5.5,3.95,cz+7.5],mats.stone);
   obstacles.push({x:cx,z:cz-7.5,w:17,d:.35,h:7.5},{x:cx-8.5,z:cz,w:.35,d:15,h:7.5},{x:cx+8.5,z:cz,w:.35,d:15,h:7.5},{x:cx-5.5,z:cz+7.5,w:6,d:.35,h:7.5},{x:cx+5.5,z:cz+7.5,w:6,d:.35,h:7.5});
   makeBox(name+'-ceiling',[17,.25,15],[cx,7.8,cz],mats.dark);
+  // Fine-grain interior dressing: floor inlays, skirting, ceiling fixtures and
+  // warm practical lights give each room depth beyond the broad blockout meshes.
+  const tileMat=style==='cafe'?mats.concrete:style==='apartment'?mats.wood:mats.stone;
+  for(let tx=-7;tx<=7;tx+=2)for(let tz=-6;tz<=6;tz+=2){
+    const tile=makeBox(name+'-floor-inlay',[1.88,.035,1.88],[cx+tx,.105,cz+tz],tileMat);
+    tile.receiveShadows=true;
+  }
+  for(const side of [-1,1]){
+    makeBox(name+'-baseboard',[16.7,.22,.12],[cx, .42,cz+side*7.25],mats.wood);
+    makeBox(name+'-side-baseboard',[.12,.22,14.7],[cx+side*8.25,.42,cz],mats.wood);
+  }
+  const warmLight=mat(name+'-warm-light','#ffe0a3',.3);
+  warmLight.emissiveColor=new Color3(.8,.55,.28);
+  for(const lx of [-5,0,5]){
+    const cord=MeshBuilder.CreateCylinder(name+'-pendant-cord',{height:1.05,diameter:.035,tessellation:6},scene);
+    cord.position.set(cx+lx,7.1,cz);cord.material=mats.dark;
+    const shade=MeshBuilder.CreateCylinder(name+'-pendant-shade',{height:.28,diameterTop:.25,diameterBottom:.72,tessellation:16},scene);
+    shade.position.set(cx+lx,6.5,cz);shade.material=mats.yellow;
+    const bulb=MeshBuilder.CreateSphere(name+'-pendant-bulb',{diameter:.22,segments:10},scene);
+    bulb.position.set(cx+lx,6.32,cz);bulb.material=warmLight;
+  }
   if(style==='cafe'){
     makeBox('cafe-counter',[8,1.15,1.25],[cx,1.0,cz-5.2],mats.wood);
     makeBox('cafe-counter-top',[8.2,.16,1.4],[cx,1.65,cz-5.2],mats.white);
@@ -335,6 +356,24 @@ function buildRoom(name,cx,cz,style){
     }
     makeBox('cafe-menu-board',[5,1.6,.18],[cx,5.6,cz-7.25],mats.dark);
     makeBox('cafe-booth',[6,1.15,1.2],[cx-4,.75,cz+5.3],mats.red);
+    makeBox('cafe-booth-back',[6,1.35,.28],[cx-4,1.25,cz+5.85],mats.red);
+    makeBox('cafe-espresso-machine',[1.8,1.25,.8],[cx-2,2.25,cz-5.0],mats.dark);
+    makeBox('cafe-machine-highlight',[1.55,.12,.12],[cx-2,2.55,cz-4.56],mats.concrete);
+    for(let cup=0;cup<5;cup++){
+      const mug=MeshBuilder.CreateCylinder('cafe-coffee-mug',{height:.28,diameter:.22,tessellation:12},scene);
+      mug.position.set(cx-3.2+cup*.72,1.88,cz-4.9);mug.material=mats.white;
+      const handle=MeshBuilder.CreateTorus('cafe-mug-handle',{diameter:.17,thickness:.035,tessellation:10},scene);
+      handle.position.set(cx-3.2+cup*.72+.13,1.9,cz-4.9);handle.material=mats.white;
+    }
+    for(let menu=0;menu<3;menu++){
+      makeBox('cafe-menu-column',[1.25,.95,.08],[cx-4.8+menu*4.8,5.55,cz-7.05],mats.wood);
+    }
+    for(let table=-2;table<=2;table++){
+      const x=cx+table*3.1;
+      const napkin=makeBox('cafe-table-napkin',[.42,.025,.35],[x,1.56,cz+1.3],mats.white);
+      const condiment=MeshBuilder.CreateCylinder('cafe-condiment',{height:.22,diameter:.12,tessellation:8},scene);
+      condiment.position.set(x+.45,1.67,cz+1.3);condiment.material=mats.red;
+    }
   }else if(style==='apartment'){
     makeBox('apartment-rug',[8,.05,5],[cx, .4,cz+1],mats.red);
     makeBox('apartment-sofa',[5,1.25,1.5],[cx-3,.95,cz+3],mats.navy);
@@ -347,6 +386,23 @@ function buildRoom(name,cx,cz,style){
     makeBox('apartment-window',[5,2.8,.12],[cx+2,4.2,cz-7.25],mats.glass);
     makeBox('apartment-desk',[2.8,.18,1.4],[cx+5,1.5,cz+4.5],mats.wood);
     makeBox('apartment-chair',[.8,1.1,.8],[cx+5,.95,cz+5.7],mats.dark);
+    makeBox('apartment-sofa-arm',[.35,1.1,1.55],[cx-5.35,.95,cz+3],mats.navy);
+    makeBox('apartment-sofa-arm',[.35,1.1,1.55],[cx-.65,.95,cz+3],mats.navy);
+    makeBox('apartment-tv-screen',[2.78,1.55,.045],[cx+6,2.05,cz-4.62],mats.black);
+    makeBox('apartment-tv-glint',[2.45,.035,.025],[cx+6,2.6,cz-4.58],mats.blueglass);
+    for(let book=0;book<5;book++){
+      makeBox('apartment-bookshelf-book',[.24,.9,.55],[cx-7.2+book*.38,2.3,cz+6.8],book%2?mats.red:mats.navy);
+    }
+    makeBox('apartment-bookshelf',[2.4,.18,.7],[cx-6.5,1.75,cz+6.8],mats.wood);
+    for(let slat=0;slat<9;slat++){
+      makeBox('apartment-window-blind',[4.8,.045,.08],[cx+2,5.3-slat*.22,cz-7.1],mats.white);
+    }
+    const cereal=MeshBuilder.CreateCylinder('apartment-cereal-bowl',{height:.2,diameter:.62,tessellation:16},scene);
+    cereal.position.set(cx-3,1.82,cz-5.1);cereal.material=mats.white;
+    for(let frame=0;frame<2;frame++){
+      makeBox('apartment-wall-art-frame',[1.5,1.8,.12],[cx+5.5,4.4,cz+7.15],mats.wood);
+      makeBox('apartment-wall-art',[1.25,1.55,.035],[cx+5.5,4.4,cz+7.07],frame?mats.green:mats.red);
+    }
   }else if(style==='bodega'){
     makeBox('bodega-counter',[7,1.2,1.3],[cx,1,cz-5.4],mats.wood);
     makeBox('bodega-counter-top',[7.2,.15,1.4],[cx,1.67,cz-5.4],mats.dark);
@@ -358,6 +414,16 @@ function buildRoom(name,cx,cz,style){
     makeBox('bodega-fridge-door',[1.8,4.4,.08],[cx-3.5,2.5,cz-4.9],mats.blueglass);
     makeBox('bodega-display',[3,.9,1.2],[cx+3,.8,cz+4.8],mats.wood);
     for(let i=0;i<4;i++)makeBox('bodega-crate',[.8,.8,.8],[cx-2+i*1.2,.55,cz+3],mats.red);
+    for(let i=0;i<6;i++){
+      const fruit=MeshBuilder.CreateSphere('bodega-produce',{diameter:.38,segments:10},scene);
+      fruit.position.set(cx-2.4+i*.8,1.38,cz+4.7);fruit.material=i%2?mats.red:mats.yellow;
+    }
+    makeBox('bodega-awning-interior',[15,.22,.7],[cx,6.7,cz+7.05],mats.green);
+    for(let i=0;i<4;i++){
+      const cooler=makeBox('bodega-drink-cooler',[1.15,3.7,.12],[cx-5+i*3.2,2.4,cz-4.78],mats.blueglass);
+      cooler.material=mats.glass;
+      makeBox('bodega-cooler-handle',[.06,.85,.08],[cx-4.48+i*3.2,2.4,cz-4.68],mats.white);
+    }
   }else if(style==='peterman'){
     makeBox('peterman-rug',[11,.08,8],[cx,.32,cz+1],mats.red);
     makeBox('peterman-display-table',[6,.8,2],[cx, .8,cz-4.5],mats.wood);
@@ -372,6 +438,16 @@ function buildRoom(name,cx,cz,style){
       MeshBuilder.CreateSphere('peterman-display-object',{diameter:.7,segments:10},scene).position.set(cx-5+i*5,1.55,cz-1);
     }
     makeBox('peterman-mirror',[4,3,.12],[cx+6,3.5,cz-7.2],mats.glass);
+    for(let i=0;i<3;i++){
+      makeBox('peterman-display-shelf',[2.8,.16,.8],[cx-5+i*5,2.1,cz+6.7],mats.wood);
+      for(let item=0;item<3;item++){
+        const display=MeshBuilder.CreateSphere('peterman-accessory',{diameter:.32,segments:10},scene);
+        display.position.set(cx-6+i*5+item*.9,2.42,cz+6.7);display.material=item%2?mats.yellow:mats.red;
+      }
+    }
+    makeBox('peterman-desk',[3.8,.18,1.7],[cx+5,1.5,cz-1],mats.wood);
+    makeBox('peterman-desk-leg',[.14,1.4,.14],[cx+3.5,.8,cz-1],mats.dark);
+    makeBox('peterman-desk-leg',[.14,1.4,.14],[cx+6.5,.8,cz-1],mats.dark);
   }
   const sign=MeshBuilder.CreatePlane(name+'-room-label',{width:6,height:1},scene);
   sign.position.set(cx,6.6,cz+7.28);
