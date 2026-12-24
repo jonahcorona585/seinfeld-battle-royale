@@ -1,32 +1,29 @@
-# Seinfeld: New York Showdown
+# New York Showdown — Browser Game
 
-A third-person, arcade battle-royale fan-game prototype built with Godot 4 and GDScript. This repository contains original procedural placeholder art and code; it does not include ripped television assets or Fortnite assets.
-
-## Current prototype — free-roam sandbox
-- Procedurally generated Manhattan-inspired block grid, roads, storefront landmarks, and skyline.
-- Third-person player movement, mouse look, sprint, jump, hitscan weapon, ammo and reload.
-- Rival AI that pursues and attacks the player.
-- No storm, shrinking zone, match objective, or win condition; the current mode is open-ended free exploration.
-- GitHub Actions headless validation.
+A browser-native, third-person 3D New York sandbox built with Babylon.js and Vite. The browser build is the active product direction; the earlier Godot prototype is retained as legacy work and is not the browser runtime.
 
 ## Run locally
-1. Install Godot 4.4 or newer.
-2. Clone this repository.
-3. Open `project.godot` in Godot and press F5, or run `godot --path .`.
+- Install Node.js 20 or newer.
+- Run `npm install`.
+- Run `npm run dev` and open the local URL shown by Vite.
+- Run `npm run build` to create the static production site in `dist/`.
+- Run `npm test` after building for the output smoke test.
 
 ## Controls
-- WASD: move
-- Mouse: look / aim
-- Shift: sprint
-- Space: jump
-- Left mouse: fire
-- R: reload
-- Escape: release / capture mouse
+- WASD: move; mouse: orbit camera / aim (click game to capture pointer)
+- Shift: sprint; Ctrl + Shift: slide; Space: jump
+- Left mouse: fire; Q: toggle build mode; left mouse in build mode: place wall
+- R: reload or rotate a build piece; E: talk / interact; 1–5: hotbar; Esc: pause
 
-## Roadmap
-1. Replace procedural greybox assets with original, polished character and environment art.
-2. Add a named character roster, dialogue, personality-driven quests and signature animations.
-3. Add loot, weapon variety, cover, traversal, construction and a complete storm/match loop.
-4. Add animation state machines, audio, accessibility, controller mappings, optimization and multiplayer. Keep gameplay open-ended unless a future objective is requested.
+## Current browser foundation
+- Babylon.js real-time 3D scene with third-person follow camera, lighting, fog, shadows, and quality scaling.
+- Procedural Manhattan-inspired street grid, building facades, windows, storefront landmarks, parked cars, street trees, and lamps.
+- Original procedural humanoid character rigs with walk cycles and a small passive character cast.
+- Title screen, HUD, vitality/shield meters, hotbar, pause menu, and settings.
+- Sprinting, jumping, sliding, basic hitscan feedback, reload, interaction prompts, and placeable wall pieces.
+- Open-ended free roam: no storm, shrinking zone, match objective, forced combat, or victory condition.
 
-The show and its characters are the property of their respective rights holders. This is an unofficial fan project and is not affiliated with or endorsed by them. Any public release using protected character likenesses, names, dialogue, music or show assets requires appropriate permissions.
+## Development status
+This is an early playable browser foundation, not yet a finished Fortnite-quality game. The current character and environment geometry is procedural placeholder art. Remaining production work includes bespoke skinned character assets and likeness work, full animation sets, detailed enterable interiors, vehicle driving, a complete building/editing system, weapon variety and effects, ambient audio, robust collision/navigation, persistence, accessibility, mobile touch controls, performance profiling, and broad browser/device testing.
+
+The goal is a polished, original third-person sandbox inspired by the breadth of Fortnite's systems and presentation. It will not copy Fortnite's proprietary maps, assets, UI artwork, or protected content. No storm and no required objective remain intentional design constraints.
