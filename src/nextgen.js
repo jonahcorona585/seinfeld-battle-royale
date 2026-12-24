@@ -274,17 +274,47 @@ async function buildCharacter(name, detail = 'high', animations = ['idle', 'walk
   });
   return actor;
 }
+function addFallbackPlayer(name) {
+  const group = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: name === 'Kramer' ? 0xc99b72 : 0xd8ad88, roughness: 0.86 });
+  const jacketColors = { Jerry: 0x657184, George: 0x59616a, Elaine: 0x8b5a43, Kramer: 0x4b5b66 };
+  const clothes = new THREE.MeshStandardMaterial({ color: jacketColors[name] || jacketColors.Jerry, roughness: 0.9 });
+  const trousers = new THREE.MeshStandardMaterial({ color: 0x303944, roughness: 0.92 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.82, 5, 10), clothes);
+  body.position.y = 0.92; body.castShadow = true; group.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), skin);
+  head.position.y = 1.68; head.castShadow = true; group.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.255, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), new THREE.MeshStandardMaterial({ color: name === 'Kramer' ? 0x8a6747 : name === 'George' ? 0x514033 : 0x49352b }));
+  hair.position.y = 1.76; hair.castShadow = true; group.add(hair);
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.55, 4, 8), trousers);
+    leg.position.set(side * 0.17, 0.34, 0); leg.castShadow = true; group.add(leg);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.48, 4, 8), clothes);
+    arm.position.set(side * 0.39, 1.0, 0); arm.rotation.z = side * -0.12; arm.castShadow = true; group.add(arm);
+  }
+  group.position.copy(playerPosition);
+  scene.add(group);
+  player = group;
+  playerMixer = null;
+  locomotion = null;
+  selectedCharacter = name;
+  window.__NY_SHOWDOWN__.actor = null;
+  const select = document.querySelector('#character-select');
+  if (select) select.value = name;
+}
 async function addPlayer(name) {
-  if (player) { scene.remove(player); playerMixer?.stopAllAction(); player.dispose?.(); }
   const actor = await buildCharacter(name, lowPower ? 'medium' : 'high');
-  player = actor.scene;
-  player.scale.setScalar(1);
-  player.position.copy(playerPosition);
-  player.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  scene.add(player);
-  playerMixer = new THREE.AnimationMixer(player);
-  locomotion = actor.locomotion(playerMixer);
-  
+  const nextPlayer = actor.scene;
+  nextPlayer.scale.setScalar(1);
+  nextPlayer.position.copy(playerPosition);
+  nextPlayer.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(nextPlayer);
+  const nextMixer = new THREE.AnimationMixer(nextPlayer);
+  const nextLocomotion = actor.locomotion(nextMixer);
+  if (player) { scene.remove(player); playerMixer?.stopAllAction(); player.dispose?.(); }
+  player = nextPlayer;
+  playerMixer = nextMixer;
+  locomotion = nextLocomotion;
   window.__NY_SHOWDOWN__.actor = actor;
   selectedCharacter = name;
   const select = document.querySelector('#character-select');
@@ -599,53 +629,50 @@ worldPromise.then(() => {
   requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
 });
 
-async function startGame() {
+function startGame() {
   if (started) return;
   const button = document.querySelector('#enter-world');
   button?.setAttribute('disabled', 'true');
-  document.querySelector('#loading-screen')?.classList.remove('done');
-  setStatus('Preparing your character', 55);
-  try {
-    // A missing optional city asset must never trap the player on the title screen.
-    await worldPromise.catch(error => {
-      console.warn('Continuing with the available city geometry after a world-load error:', error);
-    });
-    const chosen = document.querySelector('#character-select')?.value || 'Jerry';
-    setStatus('Creating your character', 55);
-    await addPlayer(chosen);
+  const chosen = document.querySelector('#character-select')?.value || 'Jerry';
+  setStatus('Entering New York', 100);
 
-    // Enter the playable city as soon as the selected player is ready.
-    started = true;
-    canvas.focus();
-    document.querySelector('#title-screen')?.classList.add('hidden');
-    document.querySelector('#hud')?.classList.remove('hidden');
-    document.querySelector('#loading-screen')?.classList.add('done');
-    button?.removeAttribute('disabled');
-    notify('Welcome to New York. Your neighborhood is loading.');
+  // Never wait for remote city models or the procedural character service to enter play.
+  addFallbackPlayer(chosen);
+  started = true;
+  canvas.focus();
+  document.querySelector('#title-screen')?.classList.add('hidden');
+  document.querySelector('#hud')?.classList.remove('hidden');
+  document.querySelector('#loading-screen')?.classList.add('done');
+  button?.removeAttribute('disabled');
+  notify('Welcome to New York. Detailed city assets are loading in the background.');
 
-    // Populate the other cast members after entry, so NPC generation cannot block play.
+  // Upgrade the temporary player only if the detailed character finishes successfully.
+  const characterUpgrade = Promise.race([
+    addPlayer(chosen),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Character generation timed out')), 15000))
+  ]).catch(error => {
+    console.warn('Keeping the playable fallback character; detailed character was unavailable:', error);
+    window.__NY_CHARACTER_ERROR__ = error?.stack || String(error);
+  });
+
+  // City construction is independent; a slow or failed remote asset cannot block movement.
+  worldPromise.then(async () => {
+    setStatus('City ready', 100);
     const others = ['Jerry', 'George', 'Elaine', 'Kramer'].filter(name => name !== chosen);
     const positions = [[-3.2, 0, 18, 0.4], [3.2, 0, 23, -0.4], [0, 0, 29, Math.PI]];
-    (async () => {
-      for (let i = 0; i < others.length; i++) {
-        try {
-          setStatus('Bringing the neighborhood to life', 72 + i * 7);
-          await addNPC(others[i], positions[i]);
-        } catch (error) {
-          console.warn('Optional neighborhood character failed to load:', others[i], error);
-        }
+    for (let i = 0; i < others.length; i++) {
+      try {
+        await addNPC(others[i], positions[i]);
+      } catch (error) {
+        console.warn('Optional neighborhood character failed to load:', others[i], error);
       }
-      setStatus('City ready', 100);
-    })();
-  } catch (error) {
-    console.error('Game startup failed', error);
-    setStatus('PLAYER LOAD ERROR · ' + (error?.message || 'unknown error'), 100);
-    button?.removeAttribute('disabled');
-    notify('The player could not be created. Reload and retry.');
-    window.__NY_LOAD_ERROR__ = error?.stack || String(error);
-  }
+    }
+  }).catch(error => {
+    console.warn('City assets remain partially available:', error);
+    window.__NY_CITY_ERROR__ = error?.stack || String(error);
+  });
+  characterUpgrade.finally(() => button?.removeAttribute('disabled'));
 }
-
 document.querySelector('#enter-world')?.addEventListener('click', startGame);
 document.querySelector('#character-select')?.addEventListener('change', e => { selectedCharacter = e.target.value; });
 document.querySelector('#interact-button')?.addEventListener('click', interact);
