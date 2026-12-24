@@ -5,8 +5,8 @@ on:
   pull_request:
     branches: [browser-rebuild]
 concurrency:
-  group: browser-game-${{ github.run_id }}
-  cancel-in-progress: false
+  group: browser-game-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
