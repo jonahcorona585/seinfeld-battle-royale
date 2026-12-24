@@ -5,6 +5,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 const canvas = document.querySelector('#renderCanvas');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9eb6c4);
+scene.environmentIntensity = 1.18;
 scene.fog = new THREE.FogExp2(0x9eb6c4, 0.0028);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 650);
@@ -115,7 +116,7 @@ function placeAsset(key, position, targetHeight, rotation = 0, label = '') {
   const size = new THREE.Vector3(); box.getSize(size);
   const scale = targetHeight / Math.max(size.y, 0.01);
   object.scale.setScalar(scale);
-  object.position.set(position[0], 0, position[2]);
+  object.position.set(position[0], -box.min.y * scale, position[2]);
   object.rotation.y = rotation;
   object.updateMatrixWorld(true);
   scene.add(object);
