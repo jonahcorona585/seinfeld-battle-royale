@@ -273,7 +273,7 @@ for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
   const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
 }
 
-const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250,hasLoadedSave:false,audioVolume:.55,stepTimer:0};
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,shotgunAmmo:6,shotgunReserve:24,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250,hasLoadedSave:false,audioVolume:.55,stepTimer:0};
 let audioContext=null,masterGain=null;
 function initAudio(){
   if(audioContext){if(audioContext.state==='suspended')audioContext.resume();return;}
@@ -315,7 +315,7 @@ function updateHUD(){
   document.getElementById('health-fill').style.width=state.health+'%';
   document.getElementById('shield-value').textContent=state.shield;
   document.getElementById('shield-fill').style.width=(state.shield/100*100)+'%';
-  document.getElementById('ammo-count').textContent=state.ammo;
+  document.getElementById('ammo-count').textContent=state.slot===2?state.shotgunAmmo:state.ammo;
   document.getElementById('weapon-name').textContent=state.weapon;
   document.querySelectorAll('.hot-slot').forEach(b=>b.classList.toggle('active',Number(b.dataset.slot)===state.slot));
   const materialCount=document.getElementById('materials-count');if(materialCount)materialCount.textContent=state.materials;
@@ -329,7 +329,9 @@ function loadSave(){
     state.yaw=num(saved.yaw,0);state.health=Math.max(1,Math.min(100,num(saved.health,100)));
     state.shield=Math.max(0,Math.min(100,num(saved.shield,50)));
     state.ammo=Math.max(0,Math.min(12,num(saved.ammo,12)));
-    state.reserve=Math.max(0,num(saved.reserve,48));state.materials=Math.max(0,num(saved.materials,250));
+    state.reserve=Math.max(0,num(saved.reserve,48));
+    state.shotgunAmmo=Math.max(0,Math.min(6,num(saved.shotgunAmmo,6)));
+    state.shotgunReserve=Math.max(0,num(saved.shotgunReserve,24));state.materials=Math.max(0,num(saved.materials,250));
     updateHUD();notify('YOUR LAST SESSION HAS BEEN RESTORED');
   }catch(error){console.warn('Local save could not be read',error);}
 }
@@ -338,7 +340,7 @@ function saveGame(){
   try{
     localStorage.setItem('ny-showdown-save',JSON.stringify({
       position:player.root.position.asArray(),yaw:state.yaw,health:state.health,
-      shield:state.shield,ammo:state.ammo,reserve:state.reserve,materials:state.materials
+      shield:state.shield,ammo:state.ammo,reserve:state.reserve,shotgunAmmo:state.shotgunAmmo,shotgunReserve:state.shotgunReserve,materials:state.materials
     }));
   }catch(error){console.warn('Local save could not be written',error);}
 }
@@ -424,8 +426,9 @@ function reload(){if(state.ammo===12||state.reserve<=0){notify('NO AMMO TO RELOA
 function fireWeapon(){
   if(state.slot===5){if(state.health>=100&&state.shield>=100){notify('VITALITY IS ALREADY FULL');return;}state.health=Math.min(100,state.health+35);state.shield=Math.min(100,state.shield+15);updateHUD();notify('SUPPLY KIT USED');state.slot=1;selectSlot(1);return;}
   if(state.buildMode||performance.now()-state.lastShot<(state.slot===2?650:220))return;
-  if(state.ammo<=0){notify('OUT OF AMMO · PRESS R');return;}
-  state.lastShot=performance.now();state.ammo--;updateHUD();playSfx('shoot');
+  const currentAmmo=state.slot===2?state.shotgunAmmo:state.ammo;
+  if(currentAmmo<=0){notify('OUT OF AMMO · PRESS R');return;}
+  state.lastShot=performance.now();if(state.slot===2)state.shotgunAmmo--;else state.ammo--;updateHUD();playSfx('shoot');
   const ray=camera.getForwardRay(90);
   const hit=scene.pickWithRay(ray,m=>m.name==='head'||m.name==='jacket'||m.name==='trouser-leg'||m.name==='building-root');
   // Soft muzzle flash and a short-lived tracer are feedback only; no combat objective is imposed.
@@ -514,7 +517,7 @@ function interact(){
   const nearestLoot=lootItems.map((item,index)=>({item,index,d:Vector3.Distance(p,item.mesh.position)})).sort((a,b)=>a.d-b.d)[0];
   if(nearestLoot&&nearestLoot.d<4){
     const item=nearestLoot.item;
-    if(item.type==='ammo'){state.reserve+=24;notify('AMMO PICKED UP · +24');}
+    if(item.type==='ammo'){state.reserve+=24;state.shotgunReserve+=12;notify('AMMO PICKED UP · +24');}
     else if(item.type==='medkit'){state.health=Math.min(100,state.health+35);state.shield=Math.min(100,state.shield+15);notify('SUPPLY KIT · VITALITY RESTORED');}
     else{state.materials+=50;notify('BUILD MATERIALS · +50');}
     playSfx('pickup');
