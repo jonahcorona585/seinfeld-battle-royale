@@ -26,4 +26,4 @@ jobs:
       - name: Verify deployed browser preview
         run: npm run test:e2e
         env:
-          BASE_URL: https://new-york-showdown-browser-lj001gh2e-jonahsanchez83-1417.vercel.app
+          BASE_URL: https://new-york-showdown-browser.vercel.app
