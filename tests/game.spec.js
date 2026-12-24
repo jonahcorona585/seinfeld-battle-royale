@@ -60,7 +60,8 @@ test('authored city, rigged cast, third-person movement, and taxi all work', asy
   const movementDebug = await page.evaluate(() => window.__NY_SHOWDOWN__.getState());
   expect(movementDebug.started).toBeTruthy();
   expect(movementDebug.frameCount).toBeGreaterThan(0);
-  expect(distance, JSON.stringify({ during, movementDebug })).toBeGreaterThan(0.5);
+  expect(during.state.lastMovement?.moving, JSON.stringify({ before, during, after, movementDebug })).toBeTruthy();
+  expect(distance, JSON.stringify({ before, during, after, movementDebug })).toBeGreaterThan(0.5);
   expect(cameraDistance).toBeGreaterThan(0.2);
 
   await page.keyboard.down('w');
