@@ -410,7 +410,7 @@ for(let x=-220;x<=220;x+=110) for(let z=-220;z<=220;z+=110){
   const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
 }
 
-const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,shotgunAmmo:6,shotgunReserve:24,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250,hasLoadedSave:false,audioVolume:.55,stepTimer:0,inventoryOpen:false};
+const state={active:false,paused:false,buildMode:false,health:100,shield:50,ammo:12,reserve:48,shotgunAmmo:6,shotgunReserve:24,slot:1,weapon:'CITY PISTOL',yaw:0,pitch:.12,sensitivity:1,velocity:new Vector3(0,0,0),grounded:true,walkTime:0,lastShot:0,buildRotation:0,toastTimer:0,nearby:null,nearbyLoot:null,interior:null,returnPosition:null,vehicle:null,vehicleSpeed:0,materials:250,hasLoadedSave:false,audioVolume:.55,stepTimer:0,inventoryOpen:false,lobbyTime:0};
 let audioContext=null,masterGain=null;
 function initAudio(){
   if(audioContext){if(audioContext.state==='suspended')audioContext.resume();return;}
@@ -716,6 +716,13 @@ function blockedAt(pos){
   for(const b of obstacles){if(Math.abs(pos.x-b.x)<b.w/2+.65&&Math.abs(pos.z-b.z)<b.d/2+.65&&pos.y<b.h+.2)return true;}
   return false;
 }
+function updateLobby(dt){
+  if(state.active||state.paused)return;
+  state.lobbyTime+=dt*.16;
+  const angle=state.lobbyTime;
+  camera.position.set(player.root.position.x+Math.sin(angle)*9,3.8,player.root.position.z+Math.cos(angle)*9);
+  camera.setTarget(player.root.position.add(new Vector3(0,1.35,0)));
+}
 function updatePlayer(dt){
   if(!state.active||state.paused||state.inventoryOpen)return;
   if(state.vehicle){
@@ -816,7 +823,7 @@ function updateNpcs(dt){
 let last=performance.now();
 engine.runRenderLoop(()=>{
   const now=performance.now(),dt=Math.min(.04,(now-last)/1000);last=now;
-  updatePlayer(dt);updateTraffic(dt);updateNpcs(dt);updateLoot(dt);drawMinimap();
+  updateLobby(dt);updatePlayer(dt);updateTraffic(dt);updateNpcs(dt);updateLoot(dt);drawMinimap();
   if(state.toastTimer>0){state.toastTimer-=dt;if(state.toastTimer<=0)toast.classList.remove('show');}
   scene.render();
 });
