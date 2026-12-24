@@ -107,7 +107,8 @@ const concrete = new THREE.MeshStandardMaterial({ color: 0x777a7e, roughness: 0.
 const photoTextureLoader = new THREE.TextureLoader();
 const photoTextures = { asphalt: null, brick: null };
 async function loadPhotographicSurfaces() {
-  if (lowPower) return;\n  const resolution = '2k';
+  if (lowPower) return;
+  const resolution = '2k';
   const sources = {
     asphalt: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/asphalt_05/asphalt_05_diff_${resolution}.jpg`,
     brick: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/brick_wall_02/brick_wall_02_diff_${resolution}.jpg`
@@ -575,7 +576,8 @@ function addStreetGreenery() {
   const leafMats = [0x385b43,0x456b4a,0x55734a].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.92 }));
   const planterMat = new THREE.MeshStandardMaterial({ color: 0x77766f, roughness: 0.9 });
   const benchWood = new THREE.MeshStandardMaterial({ color: 0x654a36, roughness: 0.86 });
-  const treeDepths = lowPower ? [-42, 42] : [-82,-42,2,42,82,112];\n  for (const x of [-11.5,11.5]) for (const z of treeDepths) {
+  const treeDepths = lowPower ? [-42, 42] : [-82,-42,2,42,82,112];
+  for (const x of [-11.5,11.5]) for (const z of treeDepths) {
     const planter = new THREE.Mesh(new THREE.BoxGeometry(2.5,.42,2.5),planterMat);
     planter.position.set(x,.18,z); scene.add(planter);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,3.2,9),trunkMat);
@@ -895,7 +897,8 @@ window.__NY_SHOWDOWN__ = {
   actor: null
 };
 
-let accumulator = 0;\nlet lastRenderAt = 0;
+let accumulator = 0;
+let lastRenderAt = 0;
 function updateTraffic(dt) {
   for (const car of trafficCars) {
     car.object.position.z += car.speed * dt;
@@ -931,7 +934,10 @@ function frame(timestamp = 0) {
     accumulator -= fixedStep;
   }
   if (started) { updateHud(); updateAmbientDialogue(lastFrameDelta); }
-  if (!lowPower || timestamp - lastRenderAt >= 33) {\n    lastRenderAt = timestamp;\n    try { renderer.render(scene, camera); } catch (error) { window.__NY_RENDER_ERROR__ = error?.stack || String(error); console.error('Frame rendering failed:', error); }\n  }
+  if (!lowPower || timestamp - lastRenderAt >= 33) {
+    lastRenderAt = timestamp;
+    try { renderer.render(scene, camera); } catch (error) { window.__NY_RENDER_ERROR__ = error?.stack || String(error); console.error('Frame rendering failed:', error); }
+  }
 }
 frame();
 
