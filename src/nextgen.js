@@ -383,6 +383,47 @@ function updatePedestrians(dt) {
     }
   }
 }
+
+let monksShortcutScene=null;
+function buildMonksShortcutScene(){
+ if(monksShortcutScene)return monksShortcutScene;
+ const root=new THREE.Group();root.position.set(-10,0,100);
+ const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.88});
+ const add=(w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);root.add(o);return o;};
+ add(14,.2,14,0,-.1,0,mat(0x987454));add(14,7,.2,0,3.5,6.9,mat(0xe6d8bd));
+ add(10.5,.5,1.4,0,.65,4.3,mat(0x7d2928));add(10.5,1.8,.4,0,1.6,4.9,mat(0xa94b3d));add(10,.18,1.5,0,1.7,1.8,mat(0x68432d));
+ const specs=[["Jerry",0x66778b,0x49352b,0xd8ad88],["George",0x59616a,0x514033,0xd5a982],["Elaine",0x8b5a43,0x5a3927,0xd8ad88],["Kramer",0x4b5b66,0x8a6747,0xc99b72]];
+ for(let i=0;i<4;i++){
+  const [name,coat,hair,skin]=specs[i],x=-3.8+i*2.53,g=new THREE.Group();g.position.set(x,0,3.35);root.add(g);
+  const cm=mat(coat),hm=mat(hair),sm=mat(skin),pm=mat(0x343944);
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.62,5,10),cm);torso.position.set(0,1.25,0);torso.rotation.x=-.12;g.add(torso);
+  const hips=new THREE.Mesh(new THREE.BoxGeometry(.55,.3,.48),pm);hips.position.set(0,.78,-.12);g.add(hips);
+  for(const side of [-1,1]){
+   const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.55,4,8),pm);leg.position.set(side*.17,.48,-.48);leg.rotation.x=1.1;g.add(leg);
+   const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.48,4,8),cm);arm.position.set(side*.38,1.2,-.05);g.add(arm);
+  }
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.245,16,12),sm);head.position.set(0,1.93,-.04);g.add(head);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(name==="Kramer"?.29:.255,16,10,0,Math.PI*2,0,name==="George"?.23:.56),hm);cap.position.set(0,name==="Kramer"?2.12:2.07,0);g.add(cap);
+  for(const ex of [-.08,.08]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,8,8),mat(0x211d1a));eye.position.set(ex,1.98,-.26);g.add(eye);}
+  g.rotation.y=Math.PI;
+  const cv=document.createElement("canvas");cv.width=256;cv.height=64;const ctx=cv.getContext("2d");ctx.fillStyle="#261b18";ctx.fillRect(0,0,256,64);ctx.fillStyle="#f4dfb7";ctx.font="bold 34px Arial";ctx.textAlign="center";ctx.fillText(name.toUpperCase(),128,44);
+  const tx=new THREE.CanvasTexture(cv);const tag=new THREE.Mesh(new THREE.PlaneGeometry(1,.25),new THREE.MeshBasicMaterial({map:tx,transparent:true}));tag.position.set(x,2.75,3.15);root.add(tag);
+ }
+ const sign=add(7,.9,.08,0,5.4,6.75,mat(0x762e26));
+ scene.add(root);root.visible=false;monksShortcutScene=root;return root;
+}
+function openMonksCafe(){
+ if(!started)startGame();
+ if(inTaxi){inTaxi=false;gameMode="on-foot";if(player)player.visible=true;}
+ if(currentInterior==="jerry"){if(apartmentInteriorObject)apartmentInteriorObject.visible=false;if(apartmentInteriorSign)apartmentInteriorSign.visible=false;}
+ exteriorReturn.copy(playerPosition);currentInterior="monks";
+ if(cafeInteriorObject)cafeInteriorObject.visible=false;if(cafeInteriorSign)cafeInteriorSign.visible=false;
+ buildMonksShortcutScene().visible=true;playerPosition.set(-10,0,94);
+ if(player){player.position.copy(playerPosition);player.visible=true;}
+ yaw=0;pitch=.16;movementVelocity.set(0,0,0);keys.clear();gameMode="on-foot";canvas.focus();
+ notify("Monk's Cafe: Jerry, George, Elaine and Kramer are seated at the booth. Press E to leave.");
+}
+
 function nearestNpc() {
   if (!player || inTaxi || currentInterior) return null;
   let nearest = null, best = 3.8;
@@ -605,6 +646,7 @@ function interact() {
     player.position.copy(playerPosition);
     if (cafeInteriorObject) cafeInteriorObject.visible = false;
     if (cafeInteriorSign) cafeInteriorSign.visible = false;
+    if (monksShortcutScene) monksShortcutScene.visible = false;
     if (apartmentInteriorObject) apartmentInteriorObject.visible = false;
     if (apartmentInteriorSign) apartmentInteriorSign.visible = false;
     currentInterior = null;
@@ -631,9 +673,10 @@ function interact() {
   if (assetGroups.cafeInterior && Math.abs(playerPosition.x + 11) < 6 && Math.abs(playerPosition.z - 35) < 10) {
     exteriorReturn.copy(playerPosition);
     currentInterior = 'monks';
-    if (cafeInteriorObject) cafeInteriorObject.visible = true;
-    if (cafeInteriorSign) cafeInteriorSign.visible = true;
-    playerPosition.set(-10, 0, 100);
+    if (cafeInteriorObject) cafeInteriorObject.visible = false;
+    if (cafeInteriorSign) cafeInteriorSign.visible = false;
+    buildMonksShortcutScene().visible = true;
+    playerPosition.set(-10, 0, 94);
     player.position.copy(playerPosition);
     notify("Welcome to Monk's Cafe · Press E to leave.");
     return;
@@ -763,6 +806,8 @@ function startGame() {
 document.querySelector('#enter-world')?.addEventListener('click', startGame);
 document.querySelector('#character-select')?.addEventListener('change', e => { selectedCharacter = e.target.value; });
 document.querySelector('#interact-button')?.addEventListener('click', interact);
+document.querySelector('#monks-shortcut')?.addEventListener('click', openMonksCafe);
+document.querySelector('#title-monks-shortcut')?.addEventListener('click', openMonksCafe);
 document.addEventListener('keydown', e => {
   lastKeyCode = e.code;
   keys.add(e.code);
