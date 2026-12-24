@@ -7,3 +7,6 @@ for (const token of ['renderCanvas', 'src=', 'NEW YORK']) {
   if (!content.includes(token)) throw new Error('Built entry missing expected marker: ' + token);
 }
 console.log('Browser game build smoke test passed.');
+for (const asset of ['dist/manifest.webmanifest','dist/sw.js','dist/icon.svg']) {
+  if (!existsSync(resolve(asset))) throw new Error('PWA asset missing: ' + asset);
+}
