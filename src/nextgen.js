@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { Sky } from 'three/addons/objects/Sky.js';
 
 const canvas = document.querySelector('#renderCanvas');
 canvas.tabIndex = 0;
@@ -9,20 +8,29 @@ const isMobile = matchMedia('(max-width: 700px)').matches;
 const scene = new THREE.Scene();
 scene.background = null;
 scene.environmentIntensity = 1.18;
-scene.fog = new THREE.FogExp2(0x9eb6c4, 0.0015);
-const sky = new Sky();
-sky.scale.setScalar(400);
-const skyUniforms = sky.material.uniforms;
-skyUniforms['turbidity'].value = 8;
-skyUniforms['rayleigh'].value = 2.1;
-skyUniforms['mieCoefficient'].value = 0.004;
-skyUniforms['mieDirectionalG'].value = 0.82;
-const sunDirection = new THREE.Vector3(-0.48, 0.76, 0.34).normalize();
-skyUniforms['sunPosition'].value.copy(sunDirection);
-scene.add(sky);
-
-const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 650);
-camera.position.set(0, 4.2, -9);
+scene.fog = new THREE.FogExp2(0x9bbbd2, 0.0014);
+scene.background = new THREE.Color(0x8fb7d4);
+const skyGeometry = new THREE.SphereGeometry(400, 32, 16);
+const skyMaterial = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  toneMapped: false,
+  vertexShader: `varying vec3 vWorldPosition;
+    void main() {
+      vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+      vWorldPosition = worldPosition.xyz;
+      gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    }`,
+  fragmentShader: `varying vec3 vWorldPosition;
+    void main() {
+      float h = normalize(vWorldPosition).y;
+      vec3 horizon = vec3(0.78, 0.85, 0.90);
+      vec3 zenith = vec3(0.22, 0.43, 0.67);
+      float blend = smoothstep(-0.04, 0.72, h);
+      gl_FragColor = vec4(mix(horizon, zenith, blend), 1.0);
+    }`
+});
+scene.add(new THREE.Mesh(skyGeometry, skyMaterial));
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 1.65));
 renderer.setSize(innerWidth, innerHeight);
@@ -87,7 +95,7 @@ asphaltTexture.wrapS = asphaltTexture.wrapT = THREE.RepeatWrapping;
 asphaltTexture.repeat.set(28, 28);
 asphaltTexture.colorSpace = THREE.SRGBColorSpace;
 const asphalt = new THREE.MeshStandardMaterial({ map: asphaltTexture, color: 0x85888b, roughness: 0.94 });
-const concrete = new THREE.MeshStandardMaterial({ color: 0x777b80, roughness: 0.94 });
+const concrete = new THREE.MeshStandardMaterial({ color: 0x686c72, roughness: 0.94 });
 const paint = new THREE.MeshStandardMaterial({ color: 0xe6dfc8, roughness: 0.82 });
 const darkGlass = new THREE.MeshPhysicalMaterial({ color: 0x172b3a, roughness: 0.22, metalness: 0.32, clearcoat: 0.6 });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), asphalt);
@@ -103,8 +111,8 @@ function laneMark(x, z, w = 3.1, d = 0.13) {
 }
 // A broad Manhattan avenue and two cross streets. Geometry is limited to infrastructure;
 // all recognizable architecture, vehicles and street props are loaded as authored GLBs.
-slab(7, 260, -13.1, 0, concrete, 0.03);
-slab(7, 260, 13.1, 0, concrete, 0.03);
+slab(4.5, 260, -10.5, 0, concrete, 0.03);
+slab(4.5, 260, 10.5, 0, concrete, 0.03);
 slab(260, 7, 0, -66, concrete, 0.03);
 slab(260, 7, 0, 66, concrete, 0.03);
 for (let z = -118; z <= 118; z += 12) {
@@ -166,7 +174,8 @@ let verticalVelocity = 0, onGround = true, yaw = 0, pitch = 0.24;
 let taxi = null, inTaxi = false, taxiSpeed = 0, trafficCars = [];
 let currentInterior = null;
 let cafeInteriorObject = null, apartmentInteriorObject = null, cafeInteriorSign = null, apartmentInteriorSign = null;
-let lastKeyCode = '';
+let lastKeyCode = '', frameCount = 0, lastFrameDelta = 0;
+let lastMovement = { moving: false, blockedX: false, blockedZ: false };
 const exteriorReturn = new THREE.Vector3();
 const keys = new Set();
 const clock = new THREE.Clock();
@@ -248,7 +257,7 @@ function nearestNpc() {
 
 async function buildWorld() {
   setStatus('Loading authored New York assets', 10);
-  const keysToLoad = ['cityBlock', 'apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'nycBuilding', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior', 'apartmentInterior'];
+  const keysToLoad = ['apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'nycBuilding', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior', 'apartmentInterior'];
   const results = await Promise.allSettled(keysToLoad.map(loadAsset));
   const loaded = new Set(results.flatMap((r, i) => r.status === 'fulfilled' ? [keysToLoad[i]] : []));
   const required = ['storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone'];
@@ -256,20 +265,16 @@ async function buildWorld() {
   if (missing.length) throw new Error('Required authored 3D assets failed to load: ' + missing.join(', '));
 
   // The playable avenue is framed by authored storefronts, brownstones and apartment facades.
-  placeAsset('storefront', [-24, 0, 35], 8.2, Math.PI / 2, 'Monk’s Cafe');
-  placeAsset('storefront', [-24, 0, 55], 8.2, Math.PI / 2, 'storefront');
-  makeSign("MONK'S CAFE", -16.2, 4.5, 35, 5.4, Math.PI / 2);
-  placeAsset('brownstone', [24, 0, 35], 18.5, -Math.PI / 2, 'brownstone');
-  placeAsset('brownstone', [24, 0, 55], 18.5, -Math.PI / 2, 'brownstone');
-  makeSign("JERRY'S APT", 16.2, 4.8, 35, 5.1, -Math.PI / 2);
-  placeAsset('cityBuilding', [-24, 0, 75], 17, Math.PI / 2, 'apartment');
-  placeAsset('cityBuilding', [24, 0, 75], 17, -Math.PI / 2, 'apartment');
+  placeAsset('storefront', [-19, 0, 35], 8.2, Math.PI / 2, 'Monk’s Cafe');
+  placeAsset('storefront', [-19, 0, 55], 8.2, Math.PI / 2, 'storefront');
+  makeSign("MONK'S CAFE", -11.2, 4.5, 35, 5.4, Math.PI / 2);
+  placeAsset('brownstone', [19, 0, 35], 18.5, -Math.PI / 2, 'brownstone');
+  placeAsset('brownstone', [19, 0, 55], 18.5, -Math.PI / 2, 'brownstone');
+  makeSign("JERRY'S APT", 11.2, 4.8, 35, 5.1, -Math.PI / 2);
+  placeAsset('cityBuilding', [-19, 0, 75], 17, Math.PI / 2, 'apartment');
+  placeAsset('cityBuilding', [19, 0, 75], 17, -Math.PI / 2, 'apartment');
   if (loaded.has('nycBuilding')) placeAsset('nycBuilding', [-56, 0, 92], 35, 0, 'NYC landmark');
   if (loaded.has('apartmentTower')) placeAsset('apartmentTower', [56, 0, 92], 38, 0, 'tower');
-  if (loaded.has('cityBlock')) {
-    placeAsset('cityBlock', [-78, 0, 62], 22, Math.PI / 2, 'city block');
-    placeAsset('cityBlock', [78, 0, 62], 22, -Math.PI / 2, 'city block');
-  }
 
   // Cutaway interiors are real 3D sets, entered through the corresponding street doors.
   if (loaded.has('cafeInterior')) {
@@ -285,26 +290,26 @@ async function buildWorld() {
     if (apartmentInteriorSign) apartmentInteriorSign.visible = false;
   }
 
-  placeAsset('dumpster', [-13, 0, 44], 1.9, 0);
-  placeAsset('dumpster', [13, 0, 44], 1.9, Math.PI);
+  placeAsset('dumpster', [-11, 0, 44], 1.9, 0);
+  placeAsset('dumpster', [11, 0, 44], 1.9, Math.PI);
   taxi = placeAsset('taxi', [0, 0, 13], 1.45, 0);
   trafficCars = [];
-  const trafficA = placeAsset('taxi', [-4.7, 0, -45], 1.45, 0);
-  const trafficB = placeAsset('taxi', [4.7, 0, 90], 1.45, Math.PI);
+  const trafficA = placeAsset('taxi', [-3.8, 0, -45], 1.45, 0);
+  const trafficB = placeAsset('taxi', [3.8, 0, 90], 1.45, Math.PI);
   if (trafficA) trafficCars.push({ object: trafficA, speed: 3.8 });
   if (trafficB) trafficCars.push({ object: trafficB, speed: -4.4 });
 
   if (loaded.has('streetLamp')) {
     for (const z of [-25, 15, 55, 95]) {
-      placeAsset('streetLamp', [-13.7, 0, z], 3.8, 0);
-      placeAsset('streetLamp', [13.7, 0, z], 3.8, Math.PI);
+      placeAsset('streetLamp', [-10.8, 0, z], 3.8, 0);
+      placeAsset('streetLamp', [10.8, 0, z], 3.8, Math.PI);
     }
   }
   if (loaded.has('hydrant')) {
-    for (const [x, z] of [[-11.8, 25], [11.8, 65], [-11.8, 100]]) placeAsset('hydrant', [x, 0, z], 1.2, 0);
+    for (const [x, z] of [[-9.5, 25], [9.5, 65], [-9.5, 100]]) placeAsset('hydrant', [x, 0, z], 1.2, 0);
   }
-  if (loaded.has('trafficLight')) placeAsset('trafficLight', [10.5, 0, 53], 3.8, 0);
-  if (loaded.has('newsstand')) placeAsset('newsstand', [-10.5, 0, 20], 2.9, 0);
+  if (loaded.has('trafficLight')) placeAsset('trafficLight', [8.5, 0, 53], 3.8, 0);
+  if (loaded.has('newsstand')) placeAsset('newsstand', [-8.5, 0, 20], 2.9, 0);
 
   // A distant skyline gives the avenue a Manhattan horizon.
   if (loaded.has('apartmentTower')) {
@@ -353,8 +358,11 @@ function updateMovement(dt) {
   } else {
     const nextX = playerPosition.x + x * speed * dt;
     const nextZ = playerPosition.z + z * speed * dt;
-    if (!blocked(nextX, playerPosition.z)) playerPosition.x = nextX;
-    if (!blocked(playerPosition.x, nextZ)) playerPosition.z = nextZ;
+    const blockedX = blocked(nextX, playerPosition.z);
+    const blockedZ = blocked(playerPosition.x, nextZ);
+    lastMovement = { moving, blockedX, blockedZ, keys: [...keys], before: playerPosition.toArray(), nextX, nextZ };
+    if (!blockedX) playerPosition.x = nextX;
+    if (!blockedZ) playerPosition.z = nextZ;
     if (moving) player.rotation.y = Math.atan2(x, z);
     if (keys.has('Space') && onGround) { verticalVelocity = 7.4; onGround = false; }
     verticalVelocity -= 19.5 * dt;
@@ -403,7 +411,7 @@ function interact() {
     inTaxi = true; gameMode = 'driving'; player.visible = false; notify('Taxi unlocked · WASD to drive · E to exit.');
     return;
   }
-  if (assetGroups.cafeInterior && Math.abs(playerPosition.x + 16) < 6 && Math.abs(playerPosition.z - 35) < 10) {
+  if (assetGroups.cafeInterior && Math.abs(playerPosition.x + 11) < 6 && Math.abs(playerPosition.z - 35) < 10) {
     exteriorReturn.copy(playerPosition);
     currentInterior = 'monks';
     if (cafeInteriorObject) cafeInteriorObject.visible = true;
@@ -413,7 +421,7 @@ function interact() {
     notify("Welcome to Monk's Cafe · Press E to leave.");
     return;
   }
-  if (assetGroups.apartmentInterior && Math.abs(playerPosition.x - 16) < 6 && Math.abs(playerPosition.z - 35) < 10) {
+  if (assetGroups.apartmentInterior && Math.abs(playerPosition.x - 11) < 6 && Math.abs(playerPosition.z - 35) < 10) {
     exteriorReturn.copy(playerPosition);
     currentInterior = 'jerry';
     if (apartmentInteriorObject) apartmentInteriorObject.visible = true;
@@ -431,8 +439,8 @@ function updateHud() {
   const mode = document.querySelector('#mode-label');
   if (mode) mode.textContent = inTaxi ? 'DRIVING' : 'FREE ROAM';
   const hint = document.querySelector('#interaction-hint');
-  const nearCafe = Math.abs(playerPosition.x + 16) < 6 && Math.abs(playerPosition.z - 35) < 10 && Boolean(cafeInteriorObject);
-  const nearApartment = Math.abs(playerPosition.x - 16) < 6 && Math.abs(playerPosition.z - 35) < 10 && Boolean(apartmentInteriorObject);
+  const nearCafe = Math.abs(playerPosition.x + 11) < 6 && Math.abs(playerPosition.z - 35) < 10 && Boolean(cafeInteriorObject);
+  const nearApartment = Math.abs(playerPosition.x - 11) < 6 && Math.abs(playerPosition.z - 35) < 10 && Boolean(apartmentInteriorObject);
   if (hint) hint.textContent = currentInterior ? 'E  EXIT INTERIOR' : inTaxi ? 'E  EXIT TAXI' : nearestNpc() ? 'E  TALK' : nearestTaxi() ? 'E  ENTER TAXI' : nearCafe ? "E  ENTER MONK'S CAFE" : nearApartment ? "E  ENTER JERRY'S APARTMENT" : 'WASD MOVE  ·  SHIFT RUN  ·  SPACE JUMP';
 }
 
@@ -454,7 +462,9 @@ function updateTraffic(dt) {
 }
 function frame() {
   requestAnimationFrame(frame);
-  accumulator += Math.min(clock.getDelta(), 0.25);
+  frameCount++;
+  lastFrameDelta = clock.getDelta();
+  accumulator += Math.min(lastFrameDelta, 0.25);
   const fixedStep = 1 / 60;
   while (accumulator >= fixedStep) {
     if (started) {
@@ -491,7 +501,7 @@ async function startGame() {
     setStatus('Creating your character', 55);
     await addPlayer(chosen);
     const others = ['Jerry', 'George', 'Elaine', 'Kramer'].filter(name => name !== chosen);
-    const positions = [[-3.2, 0, 2.5, 0.4], [3.2, 0, 2.5, -0.4], [0, 0, -3.2, Math.PI]];
+    const positions = [[-3.2, 0, 18, 0.4], [3.2, 0, 23, -0.4], [0, 0, 29, Math.PI]];
     for (let i = 0; i < others.length; i++) {
       setStatus('Bringing the neighborhood to life', 72 + i * 7);
       await addNPC(others[i], positions[i]);
