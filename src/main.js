@@ -383,7 +383,7 @@ function selectSlot(slot){
 }
 function reload(){if(state.ammo===12||state.reserve<=0){notify('NO AMMO TO RELOAD');return;}const n=Math.min(12-state.ammo,state.reserve);state.ammo+=n;state.reserve-=n;updateHUD();notify('RELOADED');}
 function fireWeapon(){
-  if(state.slot===5){if(state.health>=100){notify('VITALITY IS ALREADY FULL');return;}state.health=Math.min(100,state.health+35);updateHUD();notify('MED KIT USED');state.slot=1;selectSlot(1);return;}
+  if(state.slot===5){if(state.health>=100&&state.shield>=100){notify('VITALITY IS ALREADY FULL');return;}state.health=Math.min(100,state.health+35);state.shield=Math.min(100,state.shield+15);updateHUD();notify('SUPPLY KIT USED');state.slot=1;selectSlot(1);return;}
   if(state.buildMode||performance.now()-state.lastShot<(state.slot===2?650:220))return;
   if(state.ammo<=0){notify('OUT OF AMMO · PRESS R');return;}
   state.lastShot=performance.now();state.ammo--;updateHUD();
@@ -411,6 +411,8 @@ function createBuildGhost(){
 }
 function placeBuild(){
   if(!ghost)return;
+  if(state.materials<10){notify('NOT ENOUGH BUILD MATERIALS');return;}
+  state.materials-=10;updateHUD();
   const ramp=state.slot===4;
   const piece=MeshBuilder.CreateBox(ramp?'placed-ramp':'placed-wall',ramp?{width:5,height:.28,depth:5}:{width:5,height:3.2,depth:.3},scene);
   piece.position.copyFrom(ghost.position);piece.rotation.copyFrom(ghost.rotation);
