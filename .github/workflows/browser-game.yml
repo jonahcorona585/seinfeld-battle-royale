@@ -2,8 +2,6 @@ name: Next-generation browser game CI
 on:
   push:
     branches: [fortnite-quality-rebuild]
-  pull_request:
-    branches: [browser-rebuild]
 concurrency:
   group: nextgen-game-${{ github.ref }}
   cancel-in-progress: true
@@ -12,6 +10,7 @@ permissions:
 jobs:
   build-and-playtest:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +19,10 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npm test
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run real browser playtests
