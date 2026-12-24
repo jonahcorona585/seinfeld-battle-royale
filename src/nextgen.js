@@ -381,6 +381,7 @@ async function startGame() {
   if (started) return;
   const button = document.querySelector('#enter-world');
   button?.setAttribute('disabled', 'true');
+  document.querySelector('#loading-screen')?.classList.remove('done');
   setStatus('Loading the city', 5);
   try {
     await buildWorld();
@@ -458,3 +459,4 @@ window.addEventListener('resize', () => {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8));
 });
 setStatus('Ready when you are', 100);
+requestAnimationFrame(() => document.querySelector('#loading-screen')?.classList.add('done'));
