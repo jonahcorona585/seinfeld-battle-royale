@@ -34,15 +34,18 @@ const skyMaterial = new THREE.ShaderMaterial({
 });
 scene.add(new THREE.Mesh(skyGeometry, skyMaterial));
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 650);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.35));
-renderer.shadowMap.enabled = !lowPower;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: lowPower ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 0.8 : 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !lowPower;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.info.autoReset = true;
+let webglLost = false;
+canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); webglLost = true; window.__NY_WEBGL_LOST__ = true; console.error('3D graphics context lost; reducing rendering load is required.'); });
+canvas.addEventListener('webglcontextrestored', () => { webglLost = false; window.__NY_WEBGL_LOST__ = false; renderer.setSize(innerWidth, innerHeight); });
 
 const hemi = new THREE.HemisphereLight(0xdcecff, 0x33343a, 1.25);
 scene.add(hemi);
@@ -104,15 +107,16 @@ const concrete = new THREE.MeshStandardMaterial({ color: 0x777a7e, roughness: 0.
 const photoTextureLoader = new THREE.TextureLoader();
 const photoTextures = { asphalt: null, brick: null };
 async function loadPhotographicSurfaces() {
+  const resolution = lowPower ? '1k' : '2k';
   const sources = {
-    asphalt: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_05_diff_2k.jpg',
-    brick: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_02_diff_2k.jpg'
+    asphalt: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/asphalt_05_diff_${resolution}.jpg`,
+    brick: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/${resolution}/brick_wall_02_diff_${resolution}.jpg`
   };
   const entries = await Promise.allSettled(Object.entries(sources).map(async ([key, url]) => {
     const texture = await photoTextureLoader.loadAsync(url);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    texture.anisotropy = Math.min(lowPower ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
     photoTextures[key] = texture;
     return key;
   }));
@@ -345,9 +349,11 @@ function nearestNpc() {
 
 async function buildWorld() {
   setStatus('Loading authored New York assets', 10);
-  const keysToLoad = ['apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'nycBuilding', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior', 'apartmentInterior'];
+  const keysToLoad = lowPower
+    ? ['storefront', 'cityBuilding', 'taxi', 'brownstone', 'dumpster']
+    : ['apartmentTower', 'storefront', 'cityBuilding', 'taxi', 'dumpster', 'brownstone', 'nycBuilding', 'streetLamp', 'trafficLight', 'hydrant', 'newsstand', 'cafeInterior', 'apartmentInterior'];
   const [results] = await Promise.all([
-    Promise.allSettled(keysToLoad.map(loadAsset)),
+    (async () => { const settled = []; for (const key of keysToLoad) { try { settled.push({ status: 'fulfilled', value: await loadAsset(key) }); } catch (reason) { settled.push({ status: 'rejected', reason }); } } return settled; })(),
     loadPhotographicSurfaces()
   ]);
   const loaded = new Set(results.flatMap((r, i) => r.status === 'fulfilled' ? [keysToLoad[i]] : []));
@@ -601,6 +607,7 @@ function updateTraffic(dt) {
 }
 function frame() {
   requestAnimationFrame(frame);
+  if (webglLost) return;
   frameCount++;
   lastFrameDelta = clock.getDelta();
   accumulator += Math.min(lastFrameDelta, 0.25);
@@ -614,7 +621,7 @@ function frame() {
     accumulator -= fixedStep;
   }
   if (started) updateHud();
-  renderer.render(scene, camera);
+  try { renderer.render(scene, camera); } catch (error) { window.__NY_RENDER_ERROR__ = error?.stack || String(error); console.error('Frame rendering failed:', error); }
 }
 frame();
 
@@ -647,7 +654,7 @@ function startGame() {
   notify('Welcome to New York. Detailed city assets are loading in the background.');
 
   // Upgrade the temporary player only if the detailed character finishes successfully.
-  const characterUpgrade = Promise.race([
+  const characterUpgrade = lowPower ? Promise.resolve().then(() => { window.__NY_CHARACTER_MODE__ = 'optimized fallback'; }) : Promise.race([
     addPlayer(chosen),
     new Promise((_, reject) => setTimeout(() => reject(new Error('Character generation timed out')), 15000))
   ]).catch(error => {
