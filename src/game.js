@@ -205,6 +205,32 @@ function addBuilding(x,z,w,d,h,material,kind='block') {
     makeBox('storefront-glass',[w*0.7,2.2,0.08],[x,1.55,z+side*(d/2+0.06)],mats.glass,root);
     makeBox('storefront-awning',[w+0.4,0.32,1.0],[x,3.0,z+side*(d/2+0.35)],kind==='landmark'?mats.red:mats.dark,root);
   }
+  // Rooftop silhouettes: water tanks, support legs, HVAC housings and service
+  // hatches make the skyline read as a dense lived-in city from elevated views.
+  if(kind!=='landmark'){
+    const seed=Math.abs(Math.round(x*3+z*7));
+    const tankX=x+(seed%2?-.24:.24)*w;
+    const tankZ=z+(seed%3===0?.2:-.2)*d;
+    const tank=MeshBuilder.CreateCylinder('rooftop-water-tank',{height:3.1,diameter:3.25,tessellation:20},scene);
+    tank.position.set(tankX,h+2.25,tankZ);tank.material=mats.wood;tank.parent=root;shadows.addShadowCaster(tank);
+    const tankTop=MeshBuilder.CreateCylinder('water-tank-cap',{height:.16,diameter:3.3,tessellation:20},scene);
+    tankTop.position.set(tankX,h+3.85,tankZ);tankTop.material=mats.dark;tankTop.parent=root;
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      const leg=MeshBuilder.CreateCylinder('water-tank-support',{height:2.1,diameter:.14,tessellation:8},scene);
+      leg.position.set(tankX+sx*1.12,h+1.15,tankZ+sz*1.12);leg.material=mats.dark;leg.parent=root;
+    }
+    for(let band=0;band<5;band++){
+      const hoop=MeshBuilder.CreateTorus('water-tank-hoop',{diameter:3.28,thickness:.045,tessellation:24},scene);
+      hoop.position.set(tankX,h+1.15+band*.48,tankZ);hoop.material=mats.dark;hoop.parent=root;
+    }
+    for(let unit=0;unit<2;unit++){
+      const hx=x+(unit?-.28:.28)*w,hz=z+(unit?-.25:.25)*d;
+      const hvac=makeBox('rooftop-hvac',[2.8,1.25,2.2],[hx,h+.85,hz],mats.concrete,root);
+      makeBox('rooftop-hvac-grille',[2.2,.08,.08],[hx,h+1.5,hz-1.12],mats.dark,root);
+      for(let vent=0;vent<4;vent++)makeBox('rooftop-hvac-vent',[.12,.72,.12],[hx-1+vent*.66,h+1.8,hz],mats.dark,root);
+    }
+    makeBox('roof-service-hatch',[2.2,.22,1.8],[x-w*.28,h+.55,z+d*.28],mats.dark,root);
+  }
   return root;
 }
 
