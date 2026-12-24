@@ -57,7 +57,7 @@ function addBuilding(x,z,w,d,h,material,kind='block') {
   base.checkCollisions=true;shadows.addShadowCaster(base);
   obstacles.push({x,z,w,d,h});
   const roof=makeBox('roofline',[w+0.5,0.45,d+0.5],[x,h+0.2,z],mats.concrete,root);shadows.addShadowCaster(roof);
-  for(let floor=1;floor<h/3.1;floor++){
+  for(let floor=1;floor<h/4.5;floor+=2){
     for(let col=0;col<Math.max(2,Math.floor(w/3.2));col++){
       const wx=x-w/2+1.7+col*3.1;
       for(const side of [-1,1]){
@@ -66,7 +66,7 @@ function addBuilding(x,z,w,d,h,material,kind='block') {
         win.material=mats.glass;
       }
     }
-    for(let col=0;col<Math.max(2,Math.floor(d/3.2));col++){
+    for(let col=0;col<Math.max(2,Math.floor(d/5.2));col++){
       const wz=z-d/2+1.7+col*3.1;
       for(const side of [-1,1]){
         makeBox('window-side',[0.07,1.55,1.35],[x+side*(w/2+0.025),floor*3.05+1.3,wz],mats.blueglass,root);
@@ -118,7 +118,7 @@ function createCity(){
     const width=18+(Math.abs(bx+bz)%3)*3;
     addBuilding(x,z,width,width,h,[mats.brick,mats.stone,mats.concrete,mats.dark][Math.abs(bx*3+bz*5)%4]);
     // street trees, planters and street furniture
-    for(let t=0;t<3;t++){
+    for(let t=0;t<2;t++){
       const tx=x-13+t*13, tz=z+20;
       const trunk=MeshBuilder.CreateCylinder('tree-trunk',{height:2.8,diameter:0.38},scene); trunk.position.set(tx,1.5,tz); trunk.material=mats.wood;
       const crown=MeshBuilder.CreateSphere('tree-crown',{diameter:3.4,segments:8},scene); crown.position.set(tx,3.6,tz); crown.material=mats.green;
@@ -308,7 +308,7 @@ for(let i=0;i<npcProfiles.length;i++){
 spawnLoot();
 
 // Ambient signage, lamps and streetlights add silhouette and scale.
-for(let x=-220;x<=220;x+=55) for(let z=-220;z<=220;z+=55){
+for(let x=-220;x<=220;x+=110) for(let z=-220;z<=220;z+=110){
   const pole=MeshBuilder.CreateCylinder('streetlight-pole',{height:6.4,diameter:.16},scene);pole.position.set(x+9,3.2,z+9);pole.material=mats.dark;
   const arm=makeBox('streetlight-arm',[1.4,.12,.12],[x+9.6,6.2,z+9],mats.dark);
   const bulb=MeshBuilder.CreateSphere('streetlight-bulb',{diameter:.32},scene);bulb.position.set(x+10.3,6.1,z+9);bulb.material=mats.yellow;
